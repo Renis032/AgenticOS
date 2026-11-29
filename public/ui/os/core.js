@@ -201,7 +201,8 @@ function connect() {
   };
 }
 function tick() {
-  $('#clock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if ($('#clock').textContent !== now) $('#clock').textContent = now;
   updateJobLive();
   showSendBar();
   if (S.replay && S.replay.playing) { S.replay.t = Math.min(S.replay.t1, S.replay.t + 1000 * S.replay.speed); if (S.replay.t >= S.replay.t1) S.replay.playing = false; isDirty = true; }

@@ -20,10 +20,18 @@ import subprocess
 import sys
 import urllib.request
 
-import gi
+# WebKitGTK's DMABUF renderer flickers on Wayland (repaints of the blurred glass title bar flash); the shared-memory
+# renderer doesn't. Set before WebKit starts; an explicit value in the environment wins.
+os.environ.setdefault('WEBKIT_DISABLE_DMABUF_RENDERER', '1')
+
+import gi  # noqa: E402
 
 gi.require_version('Gtk', '3.0')
-gi.require_version('WebKit2', '4.0')
+gi.require_version('Gdk', '3.0')
+try:
+    gi.require_version('WebKit2', '4.1')  # Ubuntu 22.04+; 4.0 is gone from 24.04
+except ValueError:
+    gi.require_version('WebKit2', '4.0')
 from gi.repository import Gdk, Gio, GLib, Gtk, WebKit2  # noqa: E402
 
 try:  # screenshots for the job's preview; optional
@@ -188,7 +196,14 @@ class AgenticOS(Gtk.Application):
                 WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserScriptInjectionTime.START, None, None))
             view = WebKit2.WebView(web_context=self.context, user_content_manager=ucm)
             # An empty title bar widget keeps the window's shadow and resize edges but hides the system title bar.
-            win.set_titlebar(Gtk.Box())
+            # Themes such as Yaru give any titlebar widget a min-height and a background, which shows as a blank band
+            # above the page's own bar; this rule collapses it.
+            titlebar = Gtk.Box()
+            titlebar.set_name('agentos-titlebar')
+            css = Gtk.CssProvider()
+            css.load_from_data(b'#agentos-titlebar { min-height: 0; padding: 0; margin: 0; border: 0; background: none; box-shadow: none; }')
+            Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            win.set_titlebar(titlebar)
             self.restore_geometry(win, width, height)
             win.connect('configure-event', lambda *_: self.queue_geometry(win))
             win.connect('window-state-event', lambda *_: (self.queue_geometry(win), self.push_state()))
@@ -199,6 +214,7 @@ class AgenticOS(Gtk.Application):
             view.connect('load-changed', lambda v, ev: ev == WebKit2.LoadEvent.FINISHED and self.push_state())
             view.set_zoom_level(float(self.prefs.get('zoom', 1.0)))
             self.main, self.main_view = win, view
+            self.set_background(self.prefs.get('bg', '#0b0d11'))
         settings = view.get_settings()
         settings.set_enable_developer_extras(False)
         settings.set_javascript_can_open_windows_automatically(True)
@@ -287,6 +303,8 @@ class AgenticOS(Gtk.Application):
         if cmd == 'drag' and self.last_press:
             button, x, y, t = self.last_press
             win.begin_move_drag(button, int(x), int(y), t)
+        elif cmd == 'bg':
+            self.set_background(str(msg.get('color', '')), save=True)
         elif cmd == 'minimize':
             win.iconify()
         elif cmd == 'maximize':
@@ -414,6 +432,21 @@ class AgenticOS(Gtk.Application):
                         'Exec=%s --background\nIcon=%s\nTerminal=false\nX-GNOME-Autostart-enabled=true\n' % (os.path.join(ROOT, 'agentos'), ICON))
         elif os.path.exists(AUTOSTART):
             os.remove(AUTOSTART)
+
+    def set_background(self, color, save=False):
+        """Paint the window and web view in the page's background color, so newly exposed area while resizing is
+        filled at once instead of showing whatever was on screen before."""
+        rgba = Gdk.RGBA()
+        if not rgba.parse(color) or not self.main:
+            return
+        rgba.alpha = 1.0
+        self.main_view.set_background_color(rgba)
+        if not getattr(self, 'bg_css', None):
+            self.bg_css = Gtk.CssProvider()
+            Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), self.bg_css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.bg_css.load_from_data(('window { background-color: %s; }' % rgba.to_string()).encode())
+        if save and self.prefs.get('bg') != color:
+            self.set_pref('bg', color)
 
     def set_pref(self, key, value):
         self.prefs[key] = value

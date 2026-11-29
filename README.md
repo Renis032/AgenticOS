@@ -110,7 +110,7 @@ On Windows, use the [desktop app](#desktop-app-macos-windows-linux). Or install 
 
 You need **Node.js 18+** and **[Claude Code](https://claude.com/claude-code)** (`claude` on your `PATH`), signed in
 with your Claude login or given an Anthropic API key in Preferences → Account. On Ubuntu (or another Linux with GTK) the
-desktop window needs `sudo apt install python3-gi gir1.2-webkit2-4.0`; on macOS, WSL or a Linux without it, the office
+desktop window needs `sudo apt install python3-gi gir1.2-webkit2-4.1`; on macOS, WSL or a Linux without it, the office
 opens in your default browser instead (`./agentos --browser` asks for that anywhere). Nothing to `npm install`: the
 app has no dependencies.
 

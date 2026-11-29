@@ -29,9 +29,9 @@ function checks() {
   if (claude.status === 0) ok(`Claude Code ${claude.stdout.trim()}`);
   else bad('Claude Code (`claude`) is not on your PATH', 'Install it: curl -fsSL https://claude.ai/install.sh | bash (or see https://claude.com/claude-code), then log in once with `claude` or add an API key later in Preferences → Account.');
   if (DESKTOP_LINUX) {
-    const gi = spawnSync('python3', ['-c', "import gi; gi.require_version('WebKit2', '4.0')"]);
+    const gi = spawnSync('python3', ['-c', "import gi; assert {'4.0', '4.1'} & set(gi.Repository.get_default().enumerate_versions('WebKit2'))"]);
     if (gi.status === 0) ok('The window (python3-gi, WebKitGTK)');
-    else opt('The desktop window needs python3-gi and WebKitGTK (sudo apt install python3-gi gir1.2-webkit2-4.0); until then the office opens in your browser');
+    else opt('The desktop window needs python3-gi and WebKitGTK (sudo apt install python3-gi gir1.2-webkit2-4.1); until then the office opens in your browser');
     if (spawnSync('which', ['Xvfb']).status === 0) ok('Xvfb, for `npm run test:ui` (optional)'); else opt('Xvfb is missing: only needed for `npm run test:ui` (sudo apt install xvfb)');
   } else {
     ok(`${MAC ? 'macOS' : 'WSL'}: the office opens in your browser (or use the desktop app in desktop/)`);

@@ -88,9 +88,9 @@ open_browser() {
   exit 0
 }
 [ "$1" = "--browser" ] || [ "$1" = "-b" ] && open_browser
-if ! python3 -c "import gi; gi.require_version('WebKit2', '4.0')" 2>/dev/null; then
+if ! python3 -c "import gi; assert {'4.0', '4.1'} & set(gi.Repository.get_default().enumerate_versions('WebKit2'))" 2>/dev/null; then
   if [ "$(uname)" = "Linux" ] && ! grep -qi microsoft /proc/version 2>/dev/null; then
-    echo "The desktop window needs python3-gi and gir1.2-webkit2-4.0 (sudo apt install python3-gi gir1.2-webkit2-4.0); opening your browser instead."
+    echo "The desktop window needs python3-gi and gir1.2-webkit2-4.1 (sudo apt install python3-gi gir1.2-webkit2-4.1); opening your browser instead."
   fi
   open_browser
 fi

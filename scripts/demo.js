@@ -163,7 +163,7 @@ async function main() {
   // The plan call waits for your decision; once you approve (or reject) it, the stand-in finishes the dark-mode job.
   call(port, T, 'POST', '/api/propose-plan', { agentId: 'personal-lead', plan, estimateUsd: 1.8 }, 24 * 3600000).then(() => fs.writeFileSync(path.join(work, 'release'), ''));
 
-  if (args.includes('--no-window') || spawnSync('python3', ['-c', "import gi; gi.require_version('WebKit2', '4.0')"]).status !== 0) {
+  if (args.includes('--no-window') || spawnSync('python3', ['-c', "import gi; assert {'4.0', '4.1'} & set(gi.Repository.get_default().enumerate_versions('WebKit2'))"]).status !== 0) {
     console.log(`Open the demo in a browser: http://127.0.0.1:${port}/__app?t=${T}\nCtrl-C stops it.`);
     await new Promise(() => {});
   }

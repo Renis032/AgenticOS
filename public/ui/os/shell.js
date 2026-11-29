@@ -106,6 +106,8 @@ function applyPrefs() {
   root.style.setProperty('--accent-lo', mix(0, 0.15));
   if (!NATIVE) root.style.zoom = pref('zoomCss', '1');
   renderWindowControls();
+  // The window paints this color under the page, so a resize never shows a stale frame before the page catches up.
+  native('bg', { color: getComputedStyle(document.body).backgroundColor });
 }
 darkMq.addEventListener('change', applyPrefs);
 function toggleSidebar() { setPref('sidebar', pref('sidebar', 'expanded') === 'expanded' ? 'collapsed' : 'expanded'); applyPrefs(); }

@@ -66,8 +66,8 @@ echo
 if has_tty; then node scripts/setup.js < /dev/tty; else node scripts/setup.js --yes; fi
 
 echo
-if [ "$OS" = Linux ] && [ $WSL = 0 ] && ! python3 -c "import gi; gi.require_version('WebKit2', '4.0')" 2>/dev/null; then
-  echo "For the desktop window: sudo apt install python3-gi gir1.2-webkit2-4.0 (until then it opens in your browser)."
+if [ "$OS" = Linux ] && [ $WSL = 0 ] && ! python3 -c "import gi; assert {'4.0', '4.1'} & set(gi.Repository.get_default().enumerate_versions('WebKit2'))" 2>/dev/null; then
+  echo "For the desktop window: sudo apt install python3-gi gir1.2-webkit2-4.1 (until then it opens in your browser)."
 fi
 if ! claude --version >/dev/null 2>&1 || [ ! -d "$HOME/.claude" ]; then
   echo "Sign in to Claude once: run \`claude\` in a terminal, or add an API key in the office under Preferences → Account."
