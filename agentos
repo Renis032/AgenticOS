@@ -69,6 +69,7 @@ EOF
 esac
 
 if ! up; then
+  mkdir -p data
   nohup node server.js >> data/server.log 2>&1 &
   for _ in $(seq 1 40); do up && break; sleep 0.25; done
   up || { echo "The server did not start; see data/server.log"; exit 1; }
