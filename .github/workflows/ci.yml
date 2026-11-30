@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   test:
-    name: Syntax, lint and API check (Node ${{ matrix.node }})
+    name: Syntax, lint, unit tests and API check (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -25,22 +25,46 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run lint
+      # The pure parts on their own: no office is started.
+      - run: npm run test:unit
       # A throwaway office with a stand-in for `claude`: no account, nothing spent.
       - run: node scripts/api-check.js
 
+  types:
+    name: Type check (files marked @ts-check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # TypeScript is only needed here, so it is not one of the project's dependencies.
+      - run: npm install --no-save typescript@5.6 @types/node@18
+      - run: npm run typecheck
+
   ui:
-    name: Window check (WebKitGTK, virtual screen)
-    runs-on: ubuntu-22.04
+    name: Window check (WebKitGTK ${{ matrix.webkit }}, virtual screen)
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            webkit: '4.0'
+          - os: ubuntu-24.04
+            webkit: '4.1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: sudo apt-get update && sudo apt-get install -y xvfb rsync python3-gi gir1.2-webkit2-4.0
+      - run: sudo apt-get update && sudo apt-get install -y xvfb rsync python3-gi python3-gi-cairo gir1.2-webkit2-${{ matrix.webkit }}
       - run: node scripts/ui-check.js --out ui-shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ui-check-screenshots
+          name: ui-check-screenshots-${{ matrix.os }}
           path: ui-shots
           if-no-files-found: ignore

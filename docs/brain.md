@@ -16,7 +16,7 @@ Two views of the same data, switched in the toolbar (the choice is remembered):
   its kind's colour with the kind's icon (the same artwork as the legend, `spriteSvg` in `brain.js`). Leads wear a gold
   ring. Each lead's team forms a cluster around its lead, and projects sit between the clusters. Sprites pop in on open,
   grow when hovered, and pulses travel along links that carry activity (read, wrote, taught, led, worked on, proposed).
-  God only routes jobs, so it is not on the map (it still appears in Flow, where routing is shown).
+  the dispatcher only routes jobs, so it is not on the map (it still appears in Flow, where routing is shown).
 - **Meaning** (`lib/similar.js`): the same map, with similar memories, pages, skills, handoffs and instructions pulled
   together, so duplicates and overlaps stand out. With an embedding model in Ollama on this computer it compares meaning
   (vectors saved in `data/brain-embeddings.json`, recomputed only for files that changed); without one it compares shared
@@ -92,7 +92,7 @@ exact numbers and cost, click a stage for details. The panel on the right shows 
 | Stage | What it shows | Source |
 |---|---|---|
 | Comes in | your jobs, weekly reviews, routines, self-tests | job records |
-| Routed by | you picked the project · routing rules placed it · God decided | the job's thread (`assign`, routing note) |
+| Routed by | you picked the project · routing rules placed it · the dispatcher decided | the job's thread (`assign`, routing note) |
 | Lead | which lead owned it; average context per call and model calls from the transcripts | job records, `usage-index` |
 | Teammate model picked by | Jev, the expected-value model, a reused decision, a pin, or the track record overruling | `data/arms/routing.jsonl` |
 | Teammate roles | which specialists did the work, how many finished, on which models | `data/arms/outcomes.jsonl` |
@@ -113,7 +113,7 @@ saves, and offers a fix.
 | Unused skill | a team skill approved over 7 days ago and never read | archive it |
 | Handoff behind | a project job finished after the handoff was last saved | ask the lead to update it (via `handoff-facts` + `save_project_handoff`) |
 | Repeated knowledge | a paragraph in two pages, memories or handoffs is half the same (5-word shingles, Jaccard ≥ 0.5) | tidy the library (the lead merges duplicates and fixes stale references) · open both |
-| Routing | more than 20% of jobs needed God to route them | add project keywords in Teams & roles |
+| Routing | more than 20% of jobs needed the dispatcher to route them | add project keywords in Teams & roles |
 | Opus share | more than half of teammate tasks ran on Opus | rate answers so the track record can justify cheaper models |
 | Failing role | a specialist finished under 70% of at least 3 tasks | review its instructions in Teams & roles |
 | Rework | answers needed a follow-up within 2 hours, or changes were undone | open the jobs to see what was missed |

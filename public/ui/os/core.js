@@ -7,6 +7,8 @@ const money = (x) => `$${(x || 0).toFixed(2)}`;
 const clock = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const whenAt = (t) => new Date(t).toLocaleString([], { weekday: t - Date.now() > 20 * 3600000 ? 'short' : undefined, hour: '2-digit', minute: '2-digit' });
 const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)}m ago` : s < 86400 ? `${Math.floor(s / 3600)}h ago` : new Date(t).toLocaleDateString(); };
+// A calendar day ('2026-11-09') the way the rest of the window talks about time; the exact date stays in the tooltip.
+const agoDay = (d) => { const t = new Date(`${d}T12:00`); if (isNaN(t)) return String(d || '?'); const days = Math.round((new Date().setHours(12, 0, 0, 0) - t) / 86400000); return days <= 0 ? 'today' : days === 1 ? 'yesterday' : days < 14 ? `${days} days ago` : t.toLocaleDateString([], { month: 'short', day: 'numeric', year: days > 300 ? 'numeric' : undefined }); };
 function dur(ms) { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${Math.floor(s / 3600)}h ${Math.floor(s / 60) % 60}m`; }
 const short = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const pct = (x) => `${Math.round((x || 0) * 100)}%`;
@@ -188,7 +190,7 @@ function connect() {
     else if (m.type === 'overnight') S.overnight = m.overnight;
     else if (m.type === 'preview') { if (PV.id === m.ticketId && S.tickets[m.ticketId]) pvLoad(S.tickets[m.ticketId]); }
     else if (m.type === 'sandbox') { S.sbx = null; if ($('#prefs').classList.contains('on') && S.prefSec === 'agents') renderPrefs(); }
-    else if (m.type === 'connectors') { S.gm = null; S.gh = null; if ($('#prefs').classList.contains('on') && S.prefSec === 'connectors') renderPrefs(); }
+    else if (m.type === 'connectors') { S.gm = null; S.gh = null; S.ph = null; if ($('#prefs').classList.contains('on') && S.prefSec === 'connectors') renderPrefs(); }
     else if (m.type === 'auth') { S.auth = m.auth; if ($('#prefs').classList.contains('on') && S.prefSec === 'account') renderPrefs(); }
     else if (m.type === 'notify') notify(m.kind, m.title, m.text, m.ticketId);
     else if (m.type === 'selftest') S.selftest = m.selftest;

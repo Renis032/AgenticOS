@@ -34,7 +34,7 @@ const BrainMap = (() => {
     const colors = { gold: hexToRgb(cssColor('accent')), text: cssColor('text'), bg: cssColor('bg'), muted: hexToRgb(cssColor('muted')) };
     // One sprite per kind, rasterised large so it stays sharp when zoomed in.
     const sprites = Object.fromEntries(Object.keys(SHELL).map((t) => { const img = new Image(); img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(spriteSvg(t, 160, cssColor(`c-${t}`)))}`; return [t, img]; }));
-    const leads = data.nodes.filter((n) => n.type === 'agent' && n.resident && !/manager|god/i.test(n.id + n.label));
+    const leads = data.nodes.filter((n) => n.type === 'agent' && n.resident && !/manager|god|dispatcher/i.test(n.id + n.label));
     const centers = {};
     leads.forEach((n, i) => { const a = leads.length > 1 ? (i / (leads.length - 1) - 0.5) * 2 : 0; centers[n.id.slice(6)] = [a * 260, 0]; });
     const nodes = data.nodes.map((n) => ({ ...n, r: n.type === 'agent' ? (n.resident ? 21 : 12.5) : n.type === 'job' ? 9.5 : n.type === 'project' ? 14 : Math.max(10, Math.min(20, 8 + Math.sqrt(n.tokens || 0) / 6)) }));
@@ -250,16 +250,18 @@ const BrainMap = (() => {
     const placed = [], hit = (b) => placed.some((p) => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1]);
     const rank = (n) => (n.type === 'agent' && n.resident ? 0 : n.id === focus ? 1 : n.type === 'project' ? 2 : 3);
     for (const n of order.filter((n) => !((focus && !near.has(n.id)) || (q && !match(n)))).sort((a, b) => rank(a) - rank(b))) {
-      if (!((n.type === 'agent' && n.resident) || n.type === 'project' || near.has(n.id) || (q && match(n)) || k > 1.5)) continue;
+      if (!((n.type === 'agent' && n.resident) || n.type === 'project' || near.has(n.id) || (q && match(n)) || k > 1.15 || order.length <= 28)) continue;  // a small map labels everything
       const { sx, sy, r } = n.p, big = n.type === 'agent' && n.resident;
       ctx.font = `${big ? 600 : 500} ${big ? 12.5 : 11.5}px Inter, system-ui, sans-serif`;
       const t = n.label.length > 26 ? n.label.slice(0, 25) + '…' : n.label, tw = ctx.measureText(t).width / 2 + 3;
       const spot = [sy + r + 16, sy - r - 8].map((y) => [sx - tw, y - 11, sx + tw, y + 3]).find((b) => !hit(b));
       if (!spot) continue;
       placed.push(spot);
-      ctx.lineWidth = 3; ctx.strokeStyle = colors.bg; ctx.fillStyle = colors.text;
+      const minor = !big && n.type !== 'project' && n.id !== focus;
+      ctx.lineWidth = 3; ctx.strokeStyle = colors.bg; ctx.fillStyle = colors.text; ctx.globalAlpha = minor ? 0.72 : 1;
       ctx.strokeText(t, sx, spot[3] - 3); ctx.fillText(t, sx, spot[3] - 3);
     }
+    ctx.globalAlpha = 1;
   }
   function loop() {
     if (!st || !st.canvas || !document.body.contains(st.canvas)) { if (st && st.canvas) stop(); return; }

@@ -8,7 +8,7 @@ a change.
 ```bash
 git clone https://github.com/Renis032/AgenticOS.git && cd AgenticOS
 npm install          # development tools only (ESLint); the app itself has no dependencies
-./agentos demo       # a throwaway office with stand-in agents, to see your change without spending anything
+./agentos demo       # a throwaway office for a made-up shop (stand-in agents, twelve weeks of history), to see your change without spending anything
 ```
 
 ## Layout
@@ -19,7 +19,8 @@ npm install          # development tools only (ESLint); the app itself has no de
 | `lib/` | the server's parts, each `install(ctx)` getting what it uses from server.js (see [docs/architecture.md](docs/architecture.md)) |
 | `lib/mcp-delegate.js` | the office tools every agent gets over MCP (delegate, plans, scripts, memory…) |
 | `lib/mail-hook.js` | the hook on every agent tool call (save before edit, script redirects, mail) |
-| `public/` | the window's UI: `os.html`, `ui/os.css`, `ui/os/*.js` (classic scripts sharing one scope) |
+| `public/` | the window's UI: `os.html`, `ui/os.css`, `ui/os/*.js` (classic scripts sharing one scope: shared helpers in `core.js` and `charts.js`, then one file per app) |
+| `test/` | unit tests for the pure parts, run by `node --test` |
 | `app/agentos-window.py` | the native GTK + WebKitGTK window and tray |
 | `scripts/` | office scripts agents call (listed in `scripts/manifest.json`) and development commands |
 | `docs/` | user and operator documentation |
@@ -39,13 +40,24 @@ npm install          # development tools only (ESLint); the app itself has no de
 ## Checking a change
 
 ```bash
-npm test           # every file parses, then the API check on a throwaway office (seconds, nothing spent)
+npm test           # every file parses, the unit tests, then the API check on a throwaway office (under a minute, nothing spent)
 npm run lint
-npm run test:ui    # if the window changed: clicks through every app on a virtual screen (needs Xvfb)
+npm run typecheck  # files marked // @ts-check (needs: npm install --no-save typescript@5.6 @types/node@18)
+npm run test:ui    # if the window changed: clicks through every app (on Xvfb when installed, else in an offscreen window)
 node scripts/agent-eval.js   # if agent instructions changed: real agents on Haiku (a few cents)
 ```
 
-CI runs the syntax check, lint and API check on Node 18, 20 and 22, and the window check, on every push and pull request.
+CI runs the syntax check, lint, unit tests and API check on Node 18, 20 and 22, the type check, and the window check
+on Ubuntu 22.04 and 24.04, on every push and pull request.
+
+**Tests.** Logic that needs no running office goes in a pure function and gets a unit test in `test/` (see
+`lib/timeline.js` `marks` or `lib/plans.js` `calibration`); behaviour of the running office gets a check in
+`scripts/api-check.js`; anything in the window gets a step in `scripts/ui-check.js`. A file opts into type checking
+with `// @ts-check` on its first line and takes its shapes from `lib/types.js`.
+
+**Releases.** Move the changelog's Unreleased entries under a new version, set that version in `package.json` and
+`desktop/package.json`, commit, then `git tag v<version> && git push --tags`: the release workflow builds the AppImage
+and .deb and publishes them with that version's notes.
 
 ## Sending a change
 

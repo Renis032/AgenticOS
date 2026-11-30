@@ -63,7 +63,7 @@ EOF
     echo "  (no argument)                      start the backend if needed and open the Agentic OS window (first run: setup)"
     echo "  --browser, -b                      open the office in your default browser instead (macOS, WSL, any Linux)"
     echo "  setup [--yes]                      check requirements and set up your team and projects"
-    echo "  demo [--no-window] [--keep]        a throwaway office with stand-in agents: no Claude account, nothing spent"
+    echo "  demo [--no-window] [--keep]        a throwaway office for a made-up shop, with stand-in agents: no Claude account, nothing spent"
     echo "  restart --when-idle [--no-check]   finish running work, hold new work, check the new version, then restart; the window reloads"
     exit 0 ;;
 esac

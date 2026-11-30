@@ -456,6 +456,50 @@ A teammate on the cheapest model writes CAPTIONS.md there.`)) api('POST', '/api/
   jobBack: () => { S.job = null; S.jviewFor = null; writeHash(); dirty(); },
   openJob: (d) => { S.job = d.id; S.jtab = S.jtab || 'thread'; S.replay = null; openApp('jobs'); },
   toggleArch: () => { S.showArchived = !S.showArchived; APPS.jobs.update(); },
+  // Comment on a line of a job's diff: a small box opens under the line; saved comments wait until you send them.
+  diffNote: (d, ev) => {
+    const old = document.querySelector('.dnote.edit'); if (old) old.remove();
+    const line = (ev && ev.target && ev.target.closest && ev.target.closest('.dl')) || document.querySelector(`.dl[data-path="${CSS.escape(d.path)}"][data-i="${d.i}"]`);
+    if (!line) return;
+    const box = document.createElement('span');
+    box.className = 'dnote edit';
+    box.innerHTML = '<textarea rows="2" placeholder="What should change here? Enter saves, Esc cancels." aria-label="Comment on this line"></textarea>';
+    line.after(box);
+    const ta = box.firstChild;
+    ta.focus();
+    ta.onkeydown = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); box.remove(); return; }
+      if (e.key !== 'Enter' || e.shiftKey) return;
+      e.preventDefault();
+      const text = ta.value.trim();
+      if (!text) { box.remove(); return; }
+      S.review = S.review || {};
+      (S.review[S.job] = S.review[S.job] || []).push({ id: `${Date.now()}${Math.random().toString(36).slice(2, 6)}`, path: d.path, i: Number(d.i), line: Number(d.line) || 0, code: line.textContent.replace(/^\d*/, ''), text });
+      S.jbodyKey = null; dirty();
+    };
+  },
+  diffNoteDel: (d) => { S.review[S.job] = (S.review[S.job] || []).filter((n) => n.id !== d.id); S.jbodyKey = null; dirty(); },
+  diffNotesClear: () => { if (confirm('Discard your comments on this job?')) { S.review[S.job] = []; S.jbodyKey = null; dirty(); } },
+  diffNotesSend: async () => {
+    const notes = (S.review || {})[S.job] || [];
+    if (!notes.length) return;
+    const ok = await api('POST', `/api/tickets/${S.job}/message`, { text: reviewMessage(notes) }).then(() => true).catch((e) => { alert(e.message); return false; });
+    if (!ok) return;
+    S.review[S.job] = []; S.jtab = 'thread'; S.jbodyKey = null; writeHash(); dirty();
+    notifyQuiet(`Sent ${notes.length} comment${notes.length === 1 ? '' : 's'} to the lead.`);
+  },
+  commitOpen: () => { const id = S.job; S.commit = { id, pv: null }; S.jbodyKey = null; dirty(); api('GET', `/api/tickets/${id}/commit`).then((pv) => { if (S.commit && S.commit.id === id) { S.commit.pv = pv; S.jbodyKey = null; dirty(); } }).catch((e) => { S.commit = null; alert(e.message); }); },
+  commitClose: () => { S.commit = null; S.jbodyKey = null; dirty(); },
+  commitDo: async () => {
+    const id = S.job, message = $('#commitMsg').value, paths = [...document.querySelectorAll('.commitFile:checked')].map((x) => x.value);
+    if (!paths.length) return alert('Tick at least one file.');
+    const r = await api('POST', `/api/tickets/${id}/commit`, { message, paths }).catch((e) => ({ error: e.message }));
+    if (r.error) { if (S.commit) S.commit.message = message; return alert(r.error); }
+    S.commit = null; S.jbodyKey = null; dirty();
+    notifyQuiet(`Committed ${r.files} file${r.files === 1 ? '' : 's'} as ${r.sha.slice(0, 8)} on ${r.branch}. Nothing was pushed.`);
+  },
+  jobFilters: () => { S.jf.open = S.jf.open ? '' : '1'; setPref('jobFilters', JSON.stringify(S.jf)); APPS.jobs.update(); },
+  jobFiltersClear: () => { S.jf = { ...JF_NONE, open: S.jf.open }; setPref('jobFilters', JSON.stringify(S.jf)); APPS.jobs.update(); },
   jtab: (d) => { S.jtab = d.tab; S.jbodyKey = null; writeHash(); renderJob(); },
   pause: () => api('POST', `/api/tickets/${S.job}/pause`),
   resume: () => api('POST', `/api/tickets/${S.job}/resume`),
@@ -648,6 +692,30 @@ A teammate on the cheapest model writes CAPTIONS.md there.`)) api('POST', '/api/
     if (title === null) return;
     api('POST', '/api/config/team/templates', { lead: d.lead, title: title.trim() || undefined })
       .then((r) => { S.tpls = null; S.cfgKey = null; dirty(); notifyQuiet(`Saved "${r.title}". It is under New team lead → Start from a template.`); }).catch((e) => alert(e.message));
+  },
+  teamExport: async (d) => {
+    const r = await api('GET', `/api/config/team/export?lead=${encodeURIComponent(d.lead)}`).catch((e) => ({ error: e.message }));
+    if (r.error) return alert(r.error);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(r, null, 2)], { type: 'application/json' }));
+    a.download = `${String(d.name || 'team').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'team'}.agentic-team.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    notifyQuiet('Team exported. Share the file; it holds no jobs, memory or paths.');
+  },
+  teamImport: () => {
+    const pick = document.createElement('input');
+    pick.type = 'file'; pick.accept = '.json,application/json';
+    pick.onchange = async () => {
+      const f = pick.files[0]; if (!f) return;
+      let file; try { file = JSON.parse(await f.text()); } catch { return alert('That file is not valid JSON.'); }
+      const r = await api('POST', '/api/config/team/import', file).catch((e) => ({ error: e.message }));
+      if (r.error) return alert(r.error);
+      S.tpls = null;
+      ACT.lwTemplate({ id: r.id });
+      notifyQuiet(`Imported "${r.title}". Review it, then create the lead. Read its instructions first: they came from someone else.`);
+    };
+    pick.click();
   },
   tplDel: (d) => { if (!confirm('Remove this template? Teams made from it stay.')) return; api('DELETE', `/api/config/team/templates/${encodeURIComponent(d.id)}`).then(() => { S.tpls = null; S.cfgKey = null; dirty(); }).catch((e) => alert(e.message)); },
   lwBack: () => { lwRead(); S.lw.draft = null; S.cfgKey = null; dirty(); },

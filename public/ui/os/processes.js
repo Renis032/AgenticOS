@@ -69,7 +69,7 @@ APPS.processes = {
         <label class="chk" title="Specialists hired for one project. They come back when that project does."><input type="checkbox" id="poncall" ${S.showOnCall ? 'checked' : ''}> on call</label>
         <span class="sp"></span><span class="hint" id="psum"></span>
         <button class="btn sm" data-act="expandAll">Expand all</button></div>
-      <div class="split"><div class="scroll" style="flex:1"><table class="ps"><colgroup><col style="width:52px"><col style="width:34%"><col style="width:112px"><col style="width:84px"><col style="width:52px"><col><col style="width:68px"><col style="width:64px"></colgroup><thead><tr><th class="pid">PID</th><th>Process</th><th>Model</th><th>State</th><th>Job</th><th>Activity</th><th class="num">Cost</th><th class="num">Tasks</th></tr></thead><tbody id="psBody"></tbody></table></div>
+      <div class="split"><div class="scroll" style="flex:1"><table class="ps"><colgroup><col style="width:44px"><col style="width:28%"><col style="width:98px"><col style="width:92px"><col style="width:44px"><col><col style="width:68px"><col style="width:64px"></colgroup><thead><tr><th class="pid">PID</th><th>Process</th><th>Model</th><th>State</th><th>Job</th><th>Activity</th><th class="num">Cost</th><th class="num">Tasks</th></tr></thead><tbody id="psBody"></tbody></table></div>
       <aside class="insp" id="insp"></aside></div></div>`;
     $('#pq').oninput = (e) => { S.pq = e.target.value; APPS.processes.update(); };
     $('#pidle').onchange = (e) => { S.showIdle = e.target.checked; setPref('showIdle', S.showIdle ? '1' : '0'); APPS.processes.update(); };
@@ -112,7 +112,7 @@ function renderInspector() {
     if (S.inspFor !== '') { S.inspFor = ''; el.innerHTML = `<div class="insp-head"><h2>System</h2><div class="sub">Select a process to inspect its thinking, memory and work.</div></div><div class="body" id="inspBody"></div>`; }
     const all = Object.values(S.agents);
     $('#inspBody').innerHTML = `<div class="sec"><div class="label">Overview</div><div class="kv"><span>leads <b>${leads().length}</b></span><span>staff <b>${all.filter((x) => x.staff && !x.onCall && !x.retired).length}</b></span><span>on call <b>${all.filter((x) => x.onCall && !x.retired).length}</b></span><span>retired <b>${all.filter((x) => x.retired).length}</b></span><span>jobs done <b>${Object.values(S.tickets).filter((t) => t.status === 'done').length}</b></span><span>total spend <b>${money(all.reduce((x, y) => x + (y.costUsd || 0), 0))}</b></span></div></div>
-      <div class="sec"><div class="label">How the tree works</div><div class="hint">God (PID 1) is the root and only routes jobs the routing rules can't place. Each lead runs permanently under God. Staff sit under their lead while idle; while working they appear under whoever started them, so delegations nest as deep as they go.</div></div>
+      <div class="sec"><div class="label">How the tree works</div><div class="hint">The dispatcher (PID 1) is the root and only routes jobs the routing rules can't place. Each lead runs permanently under the dispatcher. Staff sit under their lead while idle; while working they appear under whoever started them, so delegations nest as deep as they go.</div></div>
       <div class="sec"><div class="label">Keys</div><div class="hint"><kbd>↑</kbd><kbd>↓</kbd> move · <kbd>←</kbd><kbd>→</kbd> fold · <kbd>Enter</kbd> inspect · <kbd>Ctrl K</kbd> launcher</div></div>`;
     return;
   }

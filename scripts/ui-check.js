@@ -38,8 +38,9 @@ function call(port, token, method, p, body) {
 const freePort = () => new Promise((resolve) => { const s = require('net').createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
 
 async function check(opt) {
+  // With Xvfb the window is drawn on a virtual screen; without it, on a desktop, into an offscreen window instead.
   const xvfb = spawnSync('which', ['Xvfb']).status === 0;
-  if (!xvfb) return { text: 'Needs Xvfb (sudo apt install xvfb).', ok: false };
+  if (!xvfb && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) return { text: 'Needs Xvfb (sudo apt install xvfb), or a desktop session to draw offscreen in.', ok: false };
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'agentos-uicheck-'));
   const office = path.join(work, 'office');
   const out = path.resolve(opt.out ? String(opt.out).replace(/^~/, os.homedir()) : path.join(work, 'shots'));
@@ -50,12 +51,12 @@ async function check(opt) {
   let display = 90;
   while (fs.existsSync(`/tmp/.X11-unix/X${display}`) || fs.existsSync(`/tmp/.X${display}-lock`)) display++;
   const procs = [];
-  const env = { ...process.env, AGENTOS_TEST_PARENT: String(process.pid), WORKPLACE_PORT: String(port), CLAUDE_BIN: path.join(work, 'claude'), DISPLAY: `:${display}`, HOME: process.env.HOME };
+  const env = { ...process.env, AGENTOS_TEST_PARENT: String(process.pid), WORKPLACE_PORT: String(port), CLAUDE_BIN: path.join(work, 'claude'), ...(xvfb ? { DISPLAY: `:${display}` } : { AGENTOS_OFFSCREEN: '1' }), HOME: process.env.HOME };
   // Interrupted (Ctrl-C, a timeout): stop Xvfb and the test office before exiting. The office also stops itself (AGENTOS_TEST_PARENT).
   const onSignal = () => { for (const p of procs) { try { process.kill(p.spawnargs[0] === process.execPath ? -p.pid : p.pid, 'SIGTERM'); } catch {} } process.exit(130); };
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(sig, onSignal);
   try {
-    procs.push(spawn('Xvfb', [`:${display}`, '-screen', '0', `${(opt.size || '1600x1000').replace('x', 'x')}x24`], { stdio: 'ignore' }));
+    if (xvfb) procs.push(spawn('Xvfb', [`:${display}`, '-screen', '0', `${(opt.size || '1600x1000').replace('x', 'x')}x24`], { stdio: 'ignore' }));
     // The server's output is kept next to the screenshots (server.log), for when a step fails.
     const log = fs.openSync(path.join(work, 'server.log'), 'a');
     procs.push(spawn(process.execPath, ['server.js'], { cwd: office, env, stdio: ['ignore', log, log], detached: true }));
@@ -89,7 +90,7 @@ async function check(opt) {
       ...apps.map((a) => ({ name: `app-${a}`, js: `openApp('${a}')`, wait: a === 'tokens' || a === 'usage' ? 1800 : 800 })),
       { name: 'job-waiting', js: `S.job = '${waiting && waiting.id}'; S.jtab = 'thread'; openApp('jobs'); setTimeout(() => { if (!/npm test passes/.test(($('.need.plan .donewhen') || {}).textContent || '')) __uiErrors.push('plan waiting: acceptance criteria not shown'); }, 700)`, wait: 1000 },
       // The plan as if approved, with one criterion met and one not reported; put back afterwards for the later steps.
-      { name: 'job-criteria', js: `{ const t = S.tickets['${waiting && waiting.id}'], was = t.plan; t.plan = { ...was, status: 'approved', criteria: [{ text: 'The long title is cut off in the header', met: true, evidence: 'Saw it at 800 px wide: the header ends in an ellipsis and does not wrap.', at: 1 }, { text: 'npm test passes' }] }; S.jbodyKey = null; dirty();
+      { name: 'job-criteria', js: `{ const t = S.tickets['${waiting && waiting.id}'], was = t.plan; t.plan = { ...was, status: 'approved', criteria: [{ text: 'The long title is cut off in the header', met: true, evidence: 'Saw it at 800 px wide: the header ends in an ellipsis and does not wrap.', at: 1 }, { text: 'npm test passes' }] }; S.jbodyKey = null; dirty(); tick();
         setTimeout(() => { const c = [...$('#jbody').querySelectorAll('.vcard')].find((x) => /Acceptance criteria/.test(x.textContent)); if (!c) __uiErrors.push('acceptance criteria card missing'); else if (!/1 of 2 met/.test(c.textContent) || !/ellipsis/.test(c.textContent) || !/No evidence reported/.test(c.textContent)) __uiErrors.push('acceptance criteria card wrong: ' + c.textContent.slice(0, 200)); }, 600);
         setTimeout(() => { t.plan = was; S.jbodyKey = null; dirty(); }, 1100); }`, wait: 900 },
       // Overnight: the queue from the API, the form; then a report as if a run had finished.
@@ -117,7 +118,10 @@ async function check(opt) {
       { name: 'preview-pick', js: `{ if (!$('#pvFrame')) __uiErrors.push('preview: no frame'); ACT.pvPick(); setTimeout(() => { if (!PV.picked) return __uiErrors.push('preview: nothing was picked'); if (PV.picked.tag !== 'button' || !/Buy now/.test(PV.picked.text) || !/#buy/.test(PV.picked.selector)) __uiErrors.push('preview: wrong element ' + JSON.stringify(PV.picked).slice(0, 200)); if (!PV.shot) __uiErrors.push('preview: no screenshot'); else if (PV.shot.length < 500) __uiErrors.push('preview: blank screenshot'); if (!$('#pvText')) __uiErrors.push('preview: no comment box'); }, 2200); }`, wait: 2500 },
       { name: 'preview-send', js: `{ const area = $('#pvText'); if (area) { area.value = 'make this bigger'; ACT.pvSend(); } setTimeout(() => { const e = [...S.tickets[S.job].thread].reverse().find((x) => x.kind === 'followup'); if (!e || !/make this bigger/.test(e.text) || !/#buy/.test(e.text) || !/as data/.test(e.text)) __uiErrors.push('preview: the comment did not reach the job: ' + JSON.stringify(e).slice(0, 200)); else if (!(e.attachments || []).length) __uiErrors.push('preview: the screenshot was not attached'); }, 900); }`, wait: 1300 },
       { name: 'preview-back', js: `S.jtab = 'thread'; S.jbodyKey = null; renderJob();`, wait: 500 },
-      ...(done ? [{ name: 'job-done', js: `S.job = '${done.id}'; S.jtab = 'thread'; openApp('jobs')`, wait: 1000 }, { name: 'job-changes', js: `S.jtab = 'changes'; S.jviewFor = null; openApp('jobs')`, wait: 900 }, { name: 'job-timeline', js: `S.jtab = 'timeline'; openApp('jobs')`, wait: 900 }] : []),
+      ...(done ? [{ name: 'job-done', js: `S.job = '${done.id}'; S.jtab = 'thread'; openApp('jobs')`, wait: 1000 }, { name: 'job-changes', js: `S.jtab = 'changes'; S.jviewFor = null; openApp('jobs')`, wait: 900 }, { name: 'job-timeline', js: `S.jtab = 'timeline'; openApp('jobs'); setTimeout(() => { if (!document.querySelector('.tl .axis .tick')) __uiErrors.push('Timeline: no time axis'); if (!document.querySelector('.tlsum')) __uiErrors.push('Timeline: no summary of where the time went'); }, 700)`, wait: 1100 }] : []),
+      // The job list's filters, and the charts on Usage: a value axis on the spend chart and the activity calendar.
+      { name: 'job-filters', js: `S.jtab = 'thread'; openApp('jobs'); if (!S.jf.open) ACT.jobFilters(); const f = document.querySelector('#jfilters select[data-jf=state]'); if (!f) { __uiErrors.push('Jobs: no filters'); return; } f.value = 'done'; f.dispatchEvent(new Event('change', { bubbles: true })); if ([...document.querySelectorAll('#jlist .jl')].some((r) => !r.classList.contains('on') && !/done/.test(r.textContent))) __uiErrors.push('Jobs: the state filter let other jobs through'); ACT.jobFiltersClear(); ACT.jobFilters();`, wait: 700 },
+      { name: 'usage-charts', js: `openApp('usage'); setTimeout(() => { if (!document.querySelector('.cchart .cy')) __uiErrors.push('Usage: the spend chart has no value axis'); if (!document.querySelector('.cal .calweeks')) __uiErrors.push('Usage: no activity calendar'); }, 1500)`, wait: 2000 },
       // A long thread opens on its latest messages only; "Show earlier" adds the rest without moving what you were reading.
       ...(longest && longest.thread.length > 80 ? [{ name: 'job-long-thread', js: `S.jtab = 'thread'; S.job = '${longest.id}'; openApp('jobs'); setTimeout(() => {
         const b = $('#jbody'), blocks = () => [...b.querySelectorAll(':scope > .ev, :scope > details.bg')], n0 = blocks().length;

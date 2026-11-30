@@ -1,7 +1,7 @@
 {
   "name": "agentic-os-desktop",
   "productName": "Agentic OS",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The Agentic OS desktop app for macOS, Windows and Linux: the office's server and window in one Electron app.",
   "license": "MIT",
   "author": "Renis Myumyun",

@@ -50,7 +50,7 @@ Refresh makes a tiny Haiku call (about $0.004); the server also does this once a
 
 - `roster.json` — residents, roles, tool presets, `alwaysDisallowed` (no commit/push/sudo/apt upgrade/rm -rf),
   team libraries. Changes apply to the next agent started; residents pick them up on restart.
-- `projects.json` — known projects, shown in the ticket box (picking one skips God) and to God for routing.
+- `projects.json` — known projects, shown in the ticket box (picking one skips the dispatcher) and to the dispatcher for routing.
 - `data/` — agents, tickets, inboxes and every agent's activity log (survives restarts); `uploads/` (attachments),
   `snapshots/` (files saved before edits, for undo), `limits.json`, `backups/` (old copies from upgrades).
 - Env: `WORKPLACE_PORT` (4747), `WORKPLACE_MAX_RUNNING` (8 concurrent sub-agents).
@@ -71,7 +71,7 @@ says **Update ready** when the server code changed since it started (restart) or
   that gets what it uses from server.js). [Architecture](architecture.md) lists every module and what it owns. The window
   is `public/os.html` with its styles in `public/ui/os.css` and its code in `public/ui/os/*.js` (classic scripts sharing
   one scope, loaded in order); the native wrapper is `app/agentos-window.py`.
-- **The usual checks**: `npm test` (every file parses, then the API check), `npm run lint`, and `npm run test:ui` when
+- **The usual checks**: `npm test` (every file parses, the unit tests in `test/`, then the API check), `npm run lint`, and `npm run test:ui` when
   the window changed. CI runs them on every push and pull request.
 - **Check the server after every change**: `node scripts/api-check.js` (a few seconds, costs nothing) starts a throwaway copy with
   fake agents and an empty `data/`, and checks the token wall, jobs and follow-ups, taking back a queued message, commands and the

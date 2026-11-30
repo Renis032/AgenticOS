@@ -388,7 +388,7 @@ function renderPrefs() {
 function loadBackups() { api('GET', '/api/backups').then((r) => { S.backups = r; if ($('#prefs').classList.contains('on') && S.prefSec === 'data') renderPrefs(); }).catch(() => {}); }
 const sizeOf = (b) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} kB`);
 const PREF_BODY = {
-  connectors: () => connectorsPrefs(),
+  connectors: () => connectorsPrefs() + phonePrefs(),
   models: () => modelsPrefs(),
   account: () => `<h2>Account</h2><div class="hint">How agents sign in to Claude and who pays.</div>` + accountPrefs(),
   general: () => `<h2>General</h2><div class="hint">How Agentic OS starts and closes.</div>` +

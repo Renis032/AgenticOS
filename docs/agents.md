@@ -8,7 +8,7 @@ Who works here, how jobs flow, plans, terminal commands, skills, libraries.
 
 | Resident | Role | Room |
 |---|---|---|
-| **God** | Dispatcher — reads every ticket and hands it to the lead who owns it; never does the work | Front Desk |
+| **Dispatcher** | Reads every ticket and hands it to the lead who owns it; never does the work | Front Desk |
 | **(work lead)** | Your day-job lead — everything in your work repository (configured locally in `roster.json`) | Work team |
 | **Renko** | Personal Projects Lead — ~/Personal/Projects, this office, research, everything outside work | Personal Projects |
 
@@ -21,7 +21,7 @@ Leads decide per ticket whether to work alone or hire **sub-agents** — roster 
 Staff appear under their lead in the process tree and move under whoever starts them while they work.
 
 **Lessons from jobs that went wrong** (`lib/lessons.js`). When a job fails, you rate it 👎, you follow up within two
-hours (rework) or you undo its changes, each lead on it (never God) is asked once per reason to write one line with
+hours (rework) or you undo its changes, each lead on it (never the dispatcher) is asked once per reason to write one line with
 `add_lesson`: what to do differently next time. Lessons are kept apart from the free-form memory, at most 8 per agent
 (the oldest drops off, a repeat replaces the old one), each under 220 characters, and shown at the start of every
 session. The Memory app lists them above the memory, with **Remove** on each.
@@ -71,9 +71,9 @@ went on call for their project.
 ## How a ticket flows
 
 1. You send a ticket. If you picked a project in the dropdown it goes **straight to that project's lead**;
-   with "Let the manager decide" it lands in God's inbox and God `assign`s it to the right lead (or several).
+   with "Let the manager decide" it lands in the dispatcher's inbox and the dispatcher `assign`s it to the right lead (or several).
 2. The lead works it, hiring sub-agents with `delegate` if they want.
-3. **The lead answers you directly** on the ticket. God never rewrites answers.
+3. **The lead answers you directly** on the ticket. The dispatcher never rewrites answers.
 4. Reply on the ticket to follow up; it goes to the lead who owns it. Or message a lead directly from their sheet.
 
 ## Second desks (twins)
@@ -90,7 +90,7 @@ questions, commands — and follow-ups on it go to the twin while it is alive.
   **retiring…**, then **retired** with when and why (hover the activity); it stays in Processes for three minutes so you
   see it go, then leaves the tree.
 - At most `leadTwins` twins per lead (default 1, up to 3; 0 turns the feature off and jobs queue as before), set in
-  Preferences. God is never twinned.
+  Preferences. The dispatcher is never twinned.
 - A restart retires twins; anything they had queued or were working on goes back to the lead.
 - While a job waits in someone's inbox, the window shows what it is queued behind and its place in line.
 
@@ -98,10 +98,10 @@ questions, commands — and follow-ups on it go to the twin while it is alive.
 
 - Leads run on Opus 5.5 (`defaults.residentModel`) at **high** effort by default (`residentEffort`).
   Each ticket can set the lead's effort: the "effort" box next to the project picker, else the project's
-  `leadEffort` in `projects.json` (e.g. xhigh for a big work repository), else God's choice when it routes the ticket.
+  `leadEffort` in `projects.json` (e.g. xhigh for a big work repository), else the dispatcher's choice when it routes the ticket.
   A lead switches effort by restarting its process on the same session, so it keeps its memory.
-- God only routes, so it runs on Haiku at low effort with a fresh session every ticket
-  (`roles.manager.model`/`effort`, `defaults.rootFreshEvery`). Picking a project skips God entirely; the
+- The dispatcher only routes, so it runs on Haiku at low effort with a fresh session every ticket
+  (`roles.manager.model`/`effort`, `defaults.rootFreshEvery`). Picking a project skips the dispatcher entirely; the
   ticket box remembers your last project.
 - **Sub-agents' model and effort are chosen by an expected-value model** (`scripts/choose-model.js`), not by the
   leads. For each task it:
@@ -283,10 +283,10 @@ that come from `~/.claude/agents/*.md` keep their instructions there.
 
 **A new team lead** (Teams & roles → New team lead, `lib/lead-wizard.js`). Explain in plain words what the lead should
 look after, like you would to a new colleague; optionally give its name, team name and working folder. One Sonnet call
-(no tools, a cent or two) drafts the rest the way the built-in leads are set up: what the team owns and doesn't (God
+(no tools, a cent or two) drafts the rest the way the built-in leads are set up: what the team owns and doesn't (the dispatcher
 routes with it), routing keywords, model and effort, the lead's instructions (how it works, how it checks its work,
 what it must never do) and one to three specialists it can hire. You review and edit every field, then **Create**:
-the lead starts as a permanent process under God with its own library and message room; its keywords route matching
+the lead starts as a permanent process under the dispatcher with its own library and message room; its keywords route matching
 jobs straight to it (`roles.<lead>.keywords`, read by `scripts/route.js`), and a working folder of its own becomes a
 project of the team. The office's standing rules (report progress, never commit or push, use permanent staff) are
 added to whatever the instructions say. Without the model, the draft is a plain template from your own words.

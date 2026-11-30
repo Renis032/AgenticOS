@@ -5,7 +5,42 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-29
+
 ### Added
+- **The job timeline is a waterfall** (`lib/timeline.js`, Timeline tab): a time axis, a lane per agent with each tool call
+  under its turn (coloured by kind: reading, editing, commands, office tools), a *You* lane for the time a plan or a
+  question waited for you, a *Checks* lane with each run, specialists under whoever started them, and a summary of where
+  the time went and which tools took most of it. Jobs linked by a chain or a fork are drawn as a graph under it.
+- **Usage charts with axes** (`public/ui/os/charts.js`): spend by day stacked by team, a burn-up per usage window with
+  the pace projected to the limit or the reset, cost per successful job and success rate week by week
+  (`trend` in `/api/outcomes`), and half a year of activity as a calendar (`calendar` in `/api/spend`).
+- **Health**: the agent eval's share of behaviours followed run by run, and lessons kept per week.
+- **Job filters**: state, project, lead, when it started, cost and order, next to the search box; remembered per window.
+- **Commit a job's changes** (`lib/commit.js`, Changes tab → *Commit…*): you review the files and a drafted message and
+  commit with one click. Only that job's files are committed, your other changes in the project stay as they are, and
+  nothing is pushed. Agents still never commit. The commit is written to the job's thread and the decision record.
+- **Comments on a job's diff**: click a line on the Changes tab, write what should change, and send all comments to the
+  lead together as one follow-up with file, line and code.
+- **Plans against what they cost** (`calibration` in `lib/plans.js`): a plan shows what it will likely cost when past
+  plans ran over or under their estimates, automatic approval is judged on the larger of the two, the lead is told when
+  its estimates are off, and Usage lists finished plans with estimate and spend.
+- **Repeat a job**: *Repeat* on New job saves it as a routine (every day, weekday or week) as well as starting it.
+  In a template, Tab jumps between the `<blanks>`.
+- **Share a team** (`lib/team-templates.js`): *Export* on a team in Teams & roles saves its purpose, routing words,
+  instructions and specialists as a file, without jobs, memory or paths, and refuses one that holds a credential.
+  *Import* checks the file field by field and opens it as a template for you to review before anything is created.
+- **A read-only page for your phone** (`lib/phone.js`, Preferences → Connectors → Phone), off until you turn it on: what
+  waits for you, who is working, what finished and your usage. A separate server on the local network with no route
+  into the office's API; a phone pairs with a one-time code and can be removed. Plain HTTP: see SECURITY.md.
+- **Unit tests** (`test/`, `npm run test:unit`, part of `npm test`) for the pure parts: knowledge search, scheduling,
+  the decision record, the circuit breaker, outside text, the timeline, plan calibration, outcomes, commits, team
+  files and the phone page. **Type checking** (`npm run typecheck`) for files that opt in with `// @ts-check`.
+- **The demo is a business** (`scripts/demo.js`, `scripts/demo-data.js`): Fernhill Outdoor, a made-up online shop, with
+  three teams and their specialists, four projects with real files, twelve weeks of jobs with costs, plans, failed
+  checks and ratings, and work going on now: a diff to comment on and commit, a plan and a question waiting for you, a
+  second desk, two specialists at work and an overnight queue.
+- **A release workflow**: pushing a version tag builds the AppImage and .deb and publishes them as a GitHub release.
 - **Team skills on delegate** (`skills` on `delegate`, `lib/skills.js`): a lead hands any teammate up to three team skills.
   Each is loaded into the teammate's prompt with its `source:` agent file and `preload:` docs. A teammate is role plus
   skills: reused with its own memory and track record, and the model choice keys on both. Skills may also be `for: <role>`.
@@ -202,7 +237,19 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Accessibility: keyboard access to every clickable row, visible focus, labels on icon buttons, WCAG AA text contrast,
   and respect for the system's reduce-motion setting.
 
+### Changed
+- The dispatcher is called **Dispatcher** instead of God in the window, the example roster and the docs. An office set
+  up earlier keeps the name in its own `roster.json`; change `roles.manager.persona` there to rename it.
+- The Brain map shows a project once when it is known both by its folder and by its name in `projects.json`, links a
+  second desk to its lead and each project to the lead who looks after it, and labels every node on a small map.
+- Projects and Today say *updated 3 days ago* instead of a date; Today's spend bars show every day, not only busy ones.
+- `public/ui/os/apps.js` is split into one file per app (`projects.js`, `newjob.js`, `messages.js`, `library.js`,
+  `terminal.js`, `usage.js`, `health.js`, `settings.js`, `today.js`).
+- The window check and the screenshots work with WebKit2 4.1 as well as 4.0, and without Xvfb on a desktop (they draw
+  into an offscreen window). CI runs the window check on Ubuntu 22.04 and 24.04.
+
 ### Fixed
+- The window check's acceptance-criteria step could fail when it ran between two redraws of the window.
 - **Rehiring a custom specialist with new `instructions` now replaces the old ones.** They used to be dropped without a
   word; the change is now on the teammate's record and the job thread says "new instructions".
 - **The office no longer freezes for seconds at a time.** A profile of the server found work that held up every
@@ -261,5 +308,5 @@ First public version.
 ### Fixed
 - Creating a new team from the window failed with "agents is not defined".
 
-[Unreleased]: https://github.com/Renis032/AgenticOS/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/Renis032/AgenticOS/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Renis032/AgenticOS/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Renis032/AgenticOS/releases/tag/v0.2.0

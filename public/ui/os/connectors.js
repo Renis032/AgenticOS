@@ -57,6 +57,26 @@ function connectorsPrefs() {
   ]) + gmailPrefs() + pGroup('', [prow('Routines on CI', 'In Routines, a routine set to run “when CI fails on GitHub” is started for each new failed Actions run on a linked repository, and told which run failed.', '')]);
 }
 
+// Phone (lib/phone.js): a read-only page on the local network, off until turned on; phones pair with a one-time code.
+function loadPhone() {
+  return api('GET', '/api/phone').then((r) => { S.ph = r; if ($('#prefs').classList.contains('on') && S.prefSec === 'connectors') renderPrefs(); }).catch(() => { S.ph = { unavailable: true }; });
+}
+function phonePrefs() {
+  const P = S.ph;
+  if (!P) { loadPhone(); return pGroup('Phone', [prow('Phone', 'Loading…', '')]); }
+  if (P.unavailable) return '';
+  const rows = [prow('A read-only page for your phone',
+    'Shows what waits for you, who is working, what finished and your usage. It cannot start, approve or change anything, and shows no conversations or files. While this is on, the page is reachable by devices on your network; the office itself still answers only this computer. It is plain HTTP: use it on a network you trust, or over a VPN.',
+    `<label class="sw"><input type="checkbox" data-act="phoneToggle" aria-label="Phone page" ${P.enabled ? 'checked' : ''}><i></i></label>`)];
+  if (P.enabled) {
+    rows.push(prow('Address', P.error ? `<span style="color:var(--fail)">${esc(P.error)}</span>` : P.urls.length ? `Open on your phone: ${P.urls.map((u) => `<code>${esc(u)}</code>`).join(' or ')}` : 'This computer has no network address right now.', ''));
+    rows.push(prow('Pair a phone', P.code ? `Type this code on the phone within ${Math.max(1, Math.round((P.code.expiresAt - Date.now()) / 60000))} min. It works once.` : 'Makes a one-time code to type on the phone.',
+      P.code ? `<code class="paircode">${esc(P.code.code)}</code>` : '<button class="btn pri sm" data-act="phoneCode">Show a pairing code</button>'));
+    for (const d of P.devices) rows.push(prow(esc(d.name), `Paired ${ago(d.createdAt)}${d.from ? ` from ${esc(d.from)}` : ''} · last seen ${ago(d.lastSeen)}`, `<button class="btn sm danger" data-act="phoneRemove" data-id="${esc(d.id)}">Remove</button>`));
+  }
+  return pGroup('Phone', rows);
+}
+
 // The GitHub buttons in a job's header, filled in once the server says what is possible.
 function jobGithubHtml(t) {
   const mail = t.gmail ? (t.gmail.draftId ? '<a class="btn sm" href="https://mail.google.com/mail/u/0/#drafts" target="_blank" rel="noopener">Reply draft ↗</a>'
@@ -109,6 +129,13 @@ Object.assign(ACT, {
     S.gh = r; renderPrefs(); notifyQuiet(`Connected to GitHub as ${r.login}.`);
   },
   ghDisconnect: () => { if (!confirm('Disconnect GitHub? The token and the project links are forgotten.')) return; api('DELETE', '/api/github').then((r) => { S.gh = r; renderPrefs(); }); },
+  phoneToggle: () => {
+    const on = !(S.ph && S.ph.enabled);
+    if (on && !confirm('Turn on the read-only phone page?\n\nDevices on your network will be able to reach it; only phones you pair can read it. It is plain HTTP, so use it on a network you trust.')) return renderPrefs();
+    return api('POST', '/api/phone', { enabled: on }).then((r) => { S.ph = r; renderPrefs(); }).catch((e) => alert(e.message));
+  },
+  phoneCode: () => api('POST', '/api/phone/code').then((r) => { S.ph = r; renderPrefs(); }).catch((e) => alert(e.message)),
+  phoneRemove: (d) => { if (!confirm('Remove this phone? It will have to pair again.')) return; api('DELETE', `/api/phone/devices/${d.id}`).then((r) => { S.ph = r; renderPrefs(); }).catch((e) => alert(e.message)); },
   ghPoll: () => api('POST', '/api/github/poll').then((r) => { S.gh = r; renderPrefs(); notifyQuiet('Checked GitHub.'); }).catch((e) => { notifyQuiet(`GitHub: ${e.message}`); loadGithub(); }),
   ghLink: (d) => {
     const el = (k) => document.getElementById(d.k.replace('gh__', `gh_${k}_`));

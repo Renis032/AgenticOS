@@ -57,7 +57,7 @@ async function main() {
   console.log('\nYour team:');
   const roster = path.join(ROOT, 'roster.json');
   if (fs.existsSync(roster)) ok('roster.json already exists; keeping it (edit teams and roles later in the window: ⚙ Teams & roles).');
-  else { fs.copyFileSync(path.join(ROOT, 'roster.example.json'), roster); ok('Created roster.json: God (the dispatcher) and Renko (your personal projects lead).'); }
+  else { fs.copyFileSync(path.join(ROOT, 'roster.example.json'), roster); ok('Created roster.json: the dispatcher and Renko (your personal projects lead).'); }
 
   console.log('\nYour projects:');
   const projectsFile = path.join(ROOT, 'projects.json');

@@ -51,9 +51,9 @@ function route(text, projects, roster) {
 
 function run(argv) {
   const text = argv.join(' ');
-  if (!text.trim()) return 'usage: route "<ticket text>"   (prints which lead the rules pick, or that God should decide)';
+  if (!text.trim()) return 'usage: route "<ticket text>"   (prints which lead the rules pick, or that the dispatcher should decide)';
   const r = route(text, JSON.parse(fs.readFileSync(path.join(ROOT, 'projects.json'), 'utf8')), JSON.parse(fs.readFileSync(path.join(ROOT, 'roster.json'), 'utf8')));
-  return r.lead ? `→ ${r.lead}${r.project ? ` (project: ${r.project})` : ''}\nbecause: ${r.reason}` : `→ God decides (${r.reason})`;
+  return r.lead ? `→ ${r.lead}${r.project ? ` (project: ${r.project})` : ''}\nbecause: ${r.reason}` : `→ the dispatcher decides (${r.reason})`;
 }
 
 module.exports = { route };

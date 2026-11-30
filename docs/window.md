@@ -7,7 +7,8 @@ How the desktop window works and what each app does.
 ## The window
 
 It is a desktop program: a native GTK window (`app/agentos-window.py`, Python 3 + WebKitGTK, both part of Ubuntu)
-over a local Node backend. No browser, no web address, no phone access. The backend listens only on 127.0.0.1 and
+over a local Node backend. No browser and no web address (a read-only phone page is separate and off by default; see
+below). The backend listens only on 127.0.0.1 and
 answers only requests that carry the app token in `data/app-token` (readable only by you): the window, its own agents
 and the `agentos` commands. Opening the address in a browser gets "Agentic OS only opens in its own window". Closing
 the window quits Agentic OS; if jobs are still running it asks first: stop them and quit, or keep them running in the
@@ -84,18 +85,18 @@ never starts on its own; Esc or Skip ends it.
 
 | App | Key | What it is |
 |---|---|---|
-| **Processes** | `p` | The full process tree. God (PID 1) is the root; each lead is a permanent process under it; staff sit under their lead while idle and, while working, under whoever started them, so delegations nest as deep as they go. Columns: PID, model/effort, state, job, live activity (thinking in purple), cost, tasks. Filter by name or job, hide idle staff, fold branches. Select a process for its inspector: thinking and messages (Mind), a lead's standing instructions (Instructions), memory, last report, track record and feedback, children, and actions (kill, fresh session, weekly review, reset, message, keep as instruction, feedback, follow-up). |
-| **Jobs** | `j` | Every ticket: thread (anything waiting on you, such as a plan, a command, a question or an edit outside the project, sits in one **Needs you** panel above the reply box, with long plans shortened to their first steps; a job waiting behind another one says which and how many are ahead), the job's own **process tree** (who started whom, with state and cost per process), changes with diff and undo, timeline with **replay** (the tree and the thread as they were at each moment). Plans to approve, questions to answer, pause/resume/stop, budget, rating, attachments, archive. |
-| **New job** | `n` | Write the task (or start from a template: bug report, new feature, code review, research, quick question, or your own saved ones), attach files, pick a project or let the office decide. A card under the box shows live who will take the job and why, at what effort, what similar jobs cost, and whether a second desk takes it because the lead is busy. Start after the limit resets. The `$ new job…` box in the dock does the same. |
+| **Processes** | `p` | The full process tree. The dispatcher (PID 1) is the root; each lead is a permanent process under it; staff sit under their lead while idle and, while working, under whoever started them, so delegations nest as deep as they go. Columns: PID, model/effort, state, job, live activity (thinking in purple), cost, tasks. Filter by name or job, hide idle staff, fold branches. Select a process for its inspector: thinking and messages (Mind), a lead's standing instructions (Instructions), memory, last report, track record and feedback, children, and actions (kill, fresh session, weekly review, reset, message, keep as instruction, feedback, follow-up). |
+| **Jobs** | `j` | Every ticket: thread (anything waiting on you, such as a plan, a command, a question or an edit outside the project, sits in one **Needs you** panel above the reply box, with long plans shortened to their first steps; a job waiting behind another one says which and how many are ahead), the job's own **process tree** (who started whom, with state and cost per process), changes with diff and undo, changes you can **comment on line by line** (the comments go to the lead together) and **commit** with a message you review, and a timeline drawn as a waterfall: a lane per agent with every tool call, the time a plan or question waited for you, each check run, where the time went, jobs linked by a chain or a fork as a graph, and **replay** (the tree and the thread as they were at each moment). **Filters** next to the search box narrow the list by state, project, lead, date and cost. Plans to approve, questions to answer, pause/resume/stop, budget, rating, attachments, archive. |
+| **New job** | `n` | Write the task (or start from a template: bug report, new feature, code review, research, quick question, or your own saved ones), attach files, pick a project or let the office decide. In a template Tab jumps between the `<blanks>`; *Repeat* (under *Order, checks and workspace*) also saves the job as a routine. A card under the box shows live who will take the job and why, at what effort, what similar jobs cost, and whether a second desk takes it because the lead is busy. Start after the limit resets. The `$ new job…` box in the dock does the same. |
 | **Projects** | `o` | One card per personal project from its handoff: current state, next steps, last session, jobs and cost. **Continue** starts a job that picks up where it stopped; the New job page offers the same as one-click chips. |
 | **Messages** | `m` | Each team's room: what teammates say to each other, and questions you ask a whole team. **Talk to the lead** is a chat with that lead: questions, and new jobs or job changes you confirm on a card. |
 | **Memory** | `y` | What every agent has learned, by team. |
 | **Library** | `l` | Each team's documentation as a file browser, with the library check and tidy-up. |
 | **Terminal** | `t` | `ps`, `jobs`, `open <pid\|#job>`, `kill <pid>`, `new <text>`, and every office script (`count`, `find-def`, `call-sites`, `diff-files`, `route`…). |
-| **Usage** | `u` | Plan limits (also in the top bar), pace, estimated window size, spend by day, team and model. |
+| **Usage** | `u` | Plan limits (also in the top bar) with a burn-up of each window: the readings so far, the last hour's pace projected to the limit or the reset, and the line where new work pauses. Spend by day stacked by team, by team and by model, half a year of activity as a calendar, cost per successful job and success rate week by week, and finished plans against what they cost. |
 | **Tokens** | `k` | Every model call on this machine (your Claude Code chats, every agent, tests), with the exact token counts from the API: by kind (fresh input, cache write 5 min / 1 h, cache read, output, thinking, web searches), by day, hour, weekday, source, team, agent, role, job, project, model, main thread vs subagents, service tier and stop reason. Filters for all of them; click a day or a row to filter. **Cache read** shows what every call re-read from the prompt cache: by source and in detail (each tool's results, Claude's own Write/Edit text, the fixed system prompt and tools, listings, reminders, your messages; spread over each call's exact cache read), by context size with what starting fresh at 100k/150k/200k/300k would have saved, by model with its price, cold reloads, and the single items that cost the most to carry (size × number of calls that re-read them); every chat has the same breakdown. **Context** shows what filled the context (each tool's results, Claude's own Write/Edit text, CLAUDE.md, skill and tool listings, reminders, your messages, the fixed system prompt and tool definitions) and the biggest single items. **Sessions** and **Every call** list everything; open a session for a bar per call and, per call, the exact usage and cost, what entered the context since the previous call, what the context held, and which tools Claude used. Long chats right now, Jev's OpenRouter calls, and **Save as CSV** (one row per call, to ~/Downloads). |
-| **Health** | `h` | System, Claude login, leads' sessions, script use, problems, self-test, the agent eval over time, server log. |
-| **Settings** | `,` | Roles, models, instructions, projects and routing keywords, new teams. |
+| **Health** | `h` | System, Claude login, leads' sessions, script use, problems, self-test, lessons kept per week, the agent eval over time (run by run, and as a line), server log. |
+| **Settings** | `,` | Roles, models, instructions, projects and routing keywords, new teams. *Export* saves a team as a file to share; *Import* (under New team lead) opens someone's team file as a template to review. |
 
 ## Small things that help
 
@@ -151,9 +152,17 @@ hired, joined the team or retired, and lessons the leads wrote. Click a row to o
 in the window (it updates every minute while the window is visible). Turn the card off in Preferences → Notifications;
 `Ctrl+K` → **While you were away** shows the last day at any time.
 
+## On your phone
+
+Preferences → Connectors → **Phone** turns on a read-only page for your phone: what waits for you, who is working, what
+finished in the last 24 hours and your usage. Open the address shown there on the phone, press *Show a pairing code* in
+the window and type the code on the phone (it works once, for three minutes). Paired phones are listed and can be
+removed. The page cannot approve or start anything; for that, link the Telegram bot. It is a separate server that runs
+only while this is on, and it is plain HTTP, so use it on a network you trust or over a VPN ([SECURITY.md](../SECURITY.md)).
+
 ## Health & self-test
 
 **Health** (top bar dot: green/amber/red) shows each lead's process and session size, the Claude login, problems
 from the last 48 hours, tasks not completed, and the server log. **Run self-test** sends one small ticket through the
-whole office (God's routing, search, a teammate, a question to you, a file edit, undo) and checks each step
+whole office (The dispatcher's routing, search, a teammate, a question to you, a file edit, undo) and checks each step
 (about $0.25, under a minute; the first run hires a cheap Researcher who stays).

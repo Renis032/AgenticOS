@@ -12,7 +12,13 @@ import sys
 import gi
 
 gi.require_version('Gtk', '3.0')
-gi.require_version('WebKit2', '4.0')
+# Ubuntu 22.04 ships WebKit2 4.0 and 24.04 ships 4.1: the same engine either way, so take whichever is installed.
+for _v in ('4.1', '4.0'):
+    try:
+        gi.require_version('WebKit2', _v)
+        break
+    except ValueError:
+        continue
 from gi.repository import GLib, Gtk, WebKit2  # noqa: E402
 
 URL, STEPS, OUT, W, H = sys.argv[1], json.load(open(sys.argv[2])), sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
@@ -46,8 +52,13 @@ CHECK = """JSON.stringify((() => {
   return p;
 })())"""
 
-win = Gtk.Window()
+# AGENTOS_OFFSCREEN=1 draws into an offscreen window: nothing appears on the screen, so the check also runs on a
+# desktop without Xvfb (the scripts fall back to it when Xvfb is missing).
+OFFSCREEN = os.environ.get('AGENTOS_OFFSCREEN') == '1'
+win = Gtk.OffscreenWindow() if OFFSCREEN else Gtk.Window()
 win.set_default_size(W, H)
+if OFFSCREEN:
+    win.set_size_request(W, H)
 ucm = WebKit2.UserContentManager()
 ucm.register_script_message_handler('agentos')
 
@@ -77,6 +88,8 @@ ucm.connect('script-message-received::agentos', on_page_message)
 ucm.add_script(WebKit2.UserScript(CAPTURE, WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserScriptInjectionTime.START, None, None))
 view = WebKit2.WebView(user_content_manager=ucm)
 view.get_settings().set_enable_write_console_messages_to_stdout(False)
+if OFFSCREEN:
+    view.get_settings().set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.NEVER)
 win.add(view)
 win.show_all()
 state = {'i': -1, 'loaded': False}
@@ -102,6 +115,14 @@ def shot(name, then):
         except Exception:  # noqa: BLE001
             pass
         then(path)
+    if OFFSCREEN:
+        # The offscreen window's own picture, as a pixbuf: it needs no cairo bindings (python3-gi-cairo).
+        try:
+            win.get_pixbuf().savev(path, 'png', [], [])
+        except Exception:  # noqa: BLE001
+            pass
+        then(path)
+        return
     view.get_snapshot(WebKit2.SnapshotRegion.VISIBLE, WebKit2.SnapshotOptions.NONE, None, cb)
 
 
@@ -112,6 +133,8 @@ def next_step():
         return False
     step = STEPS[state['i']]
     if step.get('size'):
+        if OFFSCREEN:
+            win.set_size_request(*step['size'])
         win.resize(*step['size'])
     js('(async () => { try { %s } catch (e) { __uiErrors.push("step failed: " + e.message); } })(); "ok"' % step['js'])
     GLib.timeout_add(int(step.get('wait', 700)), lambda: check(step))

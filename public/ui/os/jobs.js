@@ -4,19 +4,25 @@
 APPS.jobs = {
   mount(root) {
     root.innerHTML = `<div class="app"><div class="split jobs" id="jobsWrap"><div class="joblist">
-        <div class="toolbar"><input class="in" id="jq" placeholder="Search jobs…" value="${esc(S.jq)}" style="flex:1"><button class="btn pri sm" data-act="app" data-app="newjob">+ New</button></div>
+        <div class="toolbar"><input class="in" id="jq" placeholder="Search jobs…" value="${esc(S.jq)}" style="flex:1"><button class="btn sm" id="jfBtn" data-act="jobFilters" title="Filter by state, project, lead, date and cost"></button><button class="btn pri sm" data-act="app" data-app="newjob">+ New</button></div>
+        <div class="jfilters" id="jfilters"></div>
         <div class="scroll" style="flex:1" id="jlist"></div>
         <div class="toolbar" style="border-top:1px solid var(--line);border-bottom:0"><span class="hint" id="jcount"></span><span class="sp"></span><a id="jarch" data-act="toggleArch"></a></div></div>
       <section class="jview" id="jview"></section></div></div>`;
     $('#jq').oninput = (e) => { S.jq = e.target.value; APPS.jobs.update(); };
+    $('#jfilters').onchange = (e) => { const k = e.target.dataset.jf; if (!k) return; S.jf[k] = e.target.value; setPref('jobFilters', JSON.stringify(S.jf)); APPS.jobs.update(); };
+    S.jf = S.jf || { ...JF_NONE, ...(prefObj('jobFilters') || {}) };
+    S.jfKey = null;
     S.jviewFor = null;
   },
   update() {
     const q = S.jq.toLowerCase().split(/\s+/).filter(Boolean);
     const all = Object.values(S.tickets).filter((t) => !(S.hiddenJobs && S.hiddenJobs.has(t.id))).sort((a, b) => needsYou(b) - needsYou(a) || b.createdAt - a.createdAt);
     const arch = all.filter((t) => t.archived).length;
-    const list = all.filter((t) => (S.showArchived || !t.archived || t.id === S.job) && q.every((w) => [t.title, t.text, t.answer || '', '#' + t.n, t.project || ''].join(' ').toLowerCase().includes(w)));
-    $('#jcount').textContent = `${list.length} job${list.length === 1 ? '' : 's'}`;
+    renderJobFilters(all);
+    const active = jobFiltersActive();
+    const list = jobSort(all.filter((t) => (S.showArchived || !t.archived || t.id === S.job) && (t.id === S.job || jobMatches(t)) && q.every((w) => [t.title, t.text, t.answer || '', '#' + t.n, t.project || ''].join(' ').toLowerCase().includes(w))));
+    $('#jcount').textContent = `${list.length} job${list.length === 1 ? '' : 's'}${active ? ` of ${all.filter((t) => S.showArchived || !t.archived).length}` : ''}`;
     $('#jarch').textContent = arch ? (S.showArchived ? 'hide archived' : `show archived (${arch})`) : '';
     $('#jlist').innerHTML = list.map((t) => {
       const people = [...new Set([t.direct, ...t.assignees].filter((k) => k && k !== S.root))].map((k) => S.agents[k]).filter(Boolean);
@@ -24,12 +30,51 @@ APPS.jobs = {
       const unread = isUnread(t);
       return `<div class="jl ${S.job === t.id ? 'on' : ''} ${unread ? 'unread' : ''}" data-act="openJob" data-id="${t.id}"><div class="t1">${unread ? '<span class="newdot" title="New reply"></span>' : ''}<span class="n">#${t.n}</span><span class="t">${esc(t.title)}</span>${jobPill(t)}</div>
         ${listProgress(t)}<div class="meta">${t.waiting ? '<span class="pill s-ask">needs your answer</span>' : ''}${t.plan && t.plan.status === 'pending' ? '<span class="pill s-delegating">plan needs OK</span>' : ''}${t.overBudget && t.status === 'open' ? '<span class="pill s-paused">budget stop</span>' : ''}${t.status === 'scheduled' ? `${heldWord(t)} · ` : ''}${people.map((a) => esc(a.persona)).join(', ') || 'routing'}${team ? ` +${team}` : ''} · ${money(t.costUsd)}${(t.changes || []).length ? ` · ${t.changes.length} file${t.changes.length === 1 ? '' : 's'}` : ''} · ${ago(t.createdAt)}${t.rating ? (t.rating.score > 0 ? ` · ${thumb(true)}` : ` · ${thumb(false)}`) : ''}</div>${t.answer && t.status !== 'open' && pref('previews', '1') === '1' ? `<div class="prev">${esc(short(plainText(t.answer), 140))}</div>` : ''}</div>`;
-    }).join('') || (q.length ? '<div class="empty">No jobs match your search.</div>'
+    }).join('') || (q.length || active ? `<div class="empty">No jobs match${active ? ' these filters' : ' your search'}.${active ? ' <a data-act="jobFiltersClear">Clear filters</a>' : ''}</div>`
       : `<div class="empty welcome"><b>No jobs yet.</b><div>Ask your team for anything: a bug to fix, a feature, research, a summary.</div><div class="row" style="justify-content:center"><button class="btn pri sm" data-act="app" data-app="newjob">Start a job</button><button class="btn sm" data-act="tour">Take the 1-minute tour</button></div></div>`);
     $('#jobsWrap').classList.toggle('withjob', !!S.job);
     renderJob();
   },
 };
+// Filters for the job list (remembered per window): state, project, lead, when it started, what it cost, and the order.
+const JF_NONE = { state: '', project: '', lead: '', when: '', cost: '', sort: '' };
+const jobFiltersActive = () => Object.entries(S.jf || {}).filter(([k, v]) => v && k !== 'open').length;
+const jobLead = (t) => { const k = t.direct || (t.assignees || []).find((x) => x !== S.root); const a = k && S.agents[k]; return a && a.twinOf ? a.twinOf : k || ''; };
+function jobMatches(t) {
+  const f = S.jf || JF_NONE;
+  if (f.state === 'needs' ? !needsYou(t) : f.state === 'running' ? !['open', 'paused'].includes(t.status) : f.state === 'notdone' ? !['failed', 'interrupted', 'stopped'].includes(t.status) : f.state && t.status !== f.state) return false;
+  if (f.project && (t.project || '~none') !== f.project) return false;
+  if (f.lead && jobLead(t) !== f.lead) return false;
+  if (f.when && t.createdAt < Date.now() - Number(f.when) * 86400000) return false;
+  if (f.cost && (t.costUsd || 0) < Number(f.cost)) return false;
+  return true;
+}
+function jobSort(list) {
+  const how = (S.jf || JF_NONE).sort;
+  if (how === 'cost') return list.sort((a, b) => (b.costUsd || 0) - (a.costUsd || 0));
+  if (how === 'oldest') return list.sort((a, b) => a.createdAt - b.createdAt);
+  if (how === 'active') return list.sort((a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt));
+  return list;  // jobs that need you first, then newest
+}
+function renderJobFilters(all) {
+  const f = S.jf, n = jobFiltersActive();
+  const projects = [...new Set(all.map((t) => t.project).filter(Boolean))].sort();
+  const leadIds = [...new Set(all.map(jobLead).filter(Boolean))];
+  const key = `${f.open}|${JSON.stringify(f)}|${projects.join()}|${leadIds.join()}`;
+  $('#jfBtn').textContent = n ? `Filters · ${n}` : 'Filters';
+  $('#jfBtn').classList.toggle('on', !!n || !!f.open);
+  if (key === S.jfKey) return;
+  S.jfKey = key;
+  const sel = (k, label, opts) => `<label><span>${label}</span><select data-jf="${k}" aria-label="${label}">${opts.map(([v, text]) => `<option value="${esc(v)}" ${String(f[k] || '') === String(v) ? 'selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
+  $('#jfilters').classList.toggle('on', !!f.open);
+  $('#jfilters').innerHTML = !f.open ? '' : sel('state', 'State', [['', 'any'], ['needs', 'needs you'], ['running', 'in progress'], ['scheduled', 'scheduled'], ['done', 'done'], ['notdone', 'failed or stopped']])
+    + sel('project', 'Project', [['', 'any'], ...projects.map((x) => [x, x]), ['~none', 'no project']])
+    + sel('lead', 'Lead', [['', 'any'], ...leadIds.map((k) => [k, who(k)])])
+    + sel('when', 'Started', [['', 'any time'], ['1', 'last 24 hours'], ['7', 'last 7 days'], ['30', 'last 30 days'], ['90', 'last 90 days']])
+    + sel('cost', 'Cost', [['', 'any'], ['0.5', '$0.50 or more'], ['2', '$2 or more'], ['10', '$10 or more'], ['25', '$25 or more']])
+    + sel('sort', 'Order', [['', 'needs you, then newest'], ['active', 'latest activity'], ['cost', 'most expensive'], ['oldest', 'oldest first']])
+    + (n ? '<a data-act="jobFiltersClear">clear</a>' : '');
+}
 // A thin bar and "step 3 of 5" under a job in the list while an approved plan is being worked through.
 function listProgress(t) {
   if (t.status !== 'open' || !t.plan || !['approved', 'changed'].includes(t.plan.status)) return '';
@@ -46,7 +91,7 @@ function jobTree(t) {
   if (!top) return null;
   add(top, null, assign.length ? 'routed the job' : 'owns the job', t.createdAt);
   for (const e of t.thread) {
-    if (e.kind === 'assign') add(e.to, e.from, 'assigned by God', e.t);
+    if (e.kind === 'assign') add(e.to, e.from, 'assigned by the dispatcher', e.t);
     if (e.kind === 'team') for (const k of e.agents || []) add(k, e.from, (String(e.text || '').split('\n').find((l) => l.includes(S.agents[k] ? S.agents[k].persona : '\u0000')) || '').replace(/^[^—]*—\s*/, '').replace(/ · \w+\/\w+$/, ''), e.t, ((e.choices || []).find((c) => c.id === k) || {}).why);
   }
   if (!assign.length && t.direct) for (const k of t.assignees) add(k, t.direct, '', t.createdAt);
@@ -350,6 +395,22 @@ function linksHtml(t) {
   const fork = P ? `<span class="hint">Forked from</span> <a data-act="openJob" data-id="${P.id}">#${P.n}</a> <span class="hint">at ${clock(t.forkOf.at)}</span>` : '';
   return chain || fork ? `<div class="joblinks">${[fork, chain].filter(Boolean).join(' &nbsp;·&nbsp; ')}</div>` : '';
 }
+// Every job connected to this one by a chain or a fork, drawn as a graph (public/ui/os/charts.js).
+function linkedJobs(t) {
+  const all = Object.values(S.tickets);
+  const edges = [];
+  for (const x of all) {
+    if (x.afterJob && S.tickets[x.afterJob.id]) edges.push({ from: x.afterJob.id, to: x.id, kind: 'then' });
+    if (x.forkOf && S.tickets[x.forkOf.id]) edges.push({ from: x.forkOf.id, to: x.id, kind: 'fork' });
+  }
+  const seen = new Set([t.id]);
+  for (let grew = true; grew;) { grew = false; for (const e of edges) { if (seen.has(e.from) !== seen.has(e.to)) { seen.add(e.from); seen.add(e.to); grew = true; } } }
+  return { nodes: [...seen].map((id) => S.tickets[id]).sort((a, b) => a.n - b.n), edges: edges.filter((e) => seen.has(e.from) && seen.has(e.to)) };
+}
+function linkedJobsHtml(t) {
+  const g = linkedJobs(t);
+  return g.nodes.length > 1 ? `<div class="label" style="margin-top:16px">Jobs linked to this one</div>${jobGraph(g.nodes, g.edges, t.id)}` : '';
+}
 const forkLink = (e, t) => (t && t.status !== 'scheduled' ? ` <a class="forkat" data-act="forkAt" data-at="${e.t}" title="Start a new job from this moment, with a different instruction. This job stays as it is.">⑂ fork</a>` : '');
 // A plan's acceptance criteria, as the user sees them before approving.
 const doneWhenHtml = (list) => ((list || []).length ? `<div class="donewhen"><b>Done when</b><ul>${list.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>` : '');
@@ -426,7 +487,7 @@ function needYouHtml(t) {
     const full = (S.planFull || {})[t.id] || lines.length <= PLAN_PREVIEW + 1;
     const shown = full ? t.plan.text : lines.slice(0, PLAN_PREVIEW).join('\n');
     const noteOpen = (S.planNoteOpen || {})[t.id];
-    items.push(`<div class="need plan"><div class="nh"><span class="nt"><b>${esc(who(t.plan.from))} wants your OK on a plan</b> · estimated <b>${money(t.plan.estimateUsd)}</b>${ticketShare(t.plan.estimateUsd) ? ` <span class="hint">(${ticketShare(t.plan.estimateUsd)})</span>` : ''}${steps ? ` · ${steps} steps` : ''}</span>
+    items.push(`<div class="need plan"><div class="nh"><span class="nt"><b>${esc(who(t.plan.from))} wants your OK on a plan</b> · estimated <b>${money(t.plan.estimateUsd)}</b>${ticketShare(t.plan.estimateUsd) ? ` <span class="hint">(${ticketShare(t.plan.estimateUsd)})</span>` : ''}${t.plan.expectedUsd && Math.abs(t.plan.expectedUsd - t.plan.estimateUsd) >= 0.05 ? ` <span class="hint" title="The median of what the last ${t.plan.calibration.n} finished plans${t.plan.calibration.lead ? ' by this lead' : ''} spent, over their estimates">· likely about <b>${money(t.plan.expectedUsd)}</b>: past plans ended at ${t.plan.calibration.ratio}× their estimate</span>` : ''}${steps ? ` · ${steps} steps` : ''}</span>
       <button class="btn pri sm" data-act="plan" data-d="approve">Approve</button><button class="btn sm" data-act="plan" data-d="always" title="Approve this one and every later plan on this job">Approve, don't ask again here</button><button class="btn sm danger" data-act="plan" data-d="reject">Reject</button></div>
       <div class="md plantext ${full ? 'full' : ''}">${md(shown)}</div>${doneWhenHtml((t.plan.criteria || []).map((c) => c.text))}
       <div class="nfoot">${full || lines.length <= PLAN_PREVIEW ? '' : `<a data-act="planFull">Show all ${steps || lines.length} ${steps ? 'steps' : 'lines'}</a>`}${noteOpen ? '' : `<a data-act="planNoteOpen">Suggest changes…</a>`}</div>
@@ -475,7 +536,7 @@ function renderJob() {
   $('#jhead').innerHTML = `<h2><button class="btn sm jback" data-act="jobBack" aria-label="Back to the job list">‹ Jobs</button><span class="hint mono">#${t.n}</span><span class="jt" title="${esc(t.title)}">${esc(t.title)}</span>${pill(t.status)}<span style="flex:1"></span>
       ${t.status === 'open' ? '<button class="btn sm" data-act="pause">Pause</button><button class="btn sm danger" data-act="stop">Stop</button>' : ''}${t.status === 'paused' ? '<button class="btn sm pri" data-act="resume">Resume</button><button class="btn sm danger" data-act="stop">Stop</button>' : ''}
       ${!['stopped', 'failed'].includes(t.status) ? '<button class="btn sm" data-act="thenJob" title="Start another job when this one is done, with its result">Then…</button>' : ''}${jobGithubHtml(t)}${!['open', 'paused'].includes(t.status) ? `<button class="btn sm" data-act="archive">${t.archived ? 'Unarchive' : 'Archive'}</button>` : ''}${canWrap ? `<button class="btn sm" data-act="wrapUp" title="Ask ${esc(who(owner))} to save the project handoff and sum up">Wrap up</button>` : ''}<button class="btn sm" data-act="delJob">Delete</button></h2>
-    <div class="kv"><span>cost <b>${money(t.costUsd)}</b>${t.budgetUsd != null ? ` of ${money(t.budgetUsd)}` : ''}</span>${t.costUsd && ticketShare(t.costUsd) ? `<span>limits <b>${ticketShare(t.costUsd)}</b></span>` : ''}<span>owner <b>${esc(people.map(who).join(', ') || 'routing')}</b></span>${t.project ? `<span>project <b>${esc(t.project)}</b></span>` : ''}<span>lead effort <b>${esc(t.leadEffort || 'high')}</b></span><span>opened <b>${ago(t.createdAt)}</b></span>${t.closedAt ? `<span>took <b>${dur(t.closedAt - t.createdAt)}</b></span>` : ''}</div>`;
+    <div class="kv"><span>cost <b>${money(t.costUsd)}</b>${t.budgetUsd != null ? ` of ${money(t.budgetUsd)}` : ''}</span>${t.costUsd && ticketShare(t.costUsd) ? `<span>limits <b>${ticketShare(t.costUsd)}</b></span>` : ''}${t.plan && ['approved', 'changed'].includes(t.plan.status) && t.plan.estimateUsd > 0 ? `<span title="What the job has spent since its plan was approved, against the plan's estimate">plan est. <b>${money(t.plan.estimateUsd)}</b> → <b>${money(Math.max(0, (t.costUsd || 0) - (t.plan.costAtDecision || 0)))}</b>${t.closedAt ? '' : ' so far'}</span>` : ''}<span>owner <b>${esc(people.map(who).join(', ') || 'routing')}</b></span>${t.project ? `<span>project <b>${esc(t.project)}</b></span>` : ''}<span>lead effort <b>${esc(t.leadEffort || 'high')}</b></span><span>opened <b>${ago(t.createdAt)}</b></span>${t.closedAt ? `<span>took <b>${dur(t.closedAt - t.createdAt)}</b></span>` : ''}</div>`;
   const q = t.waiting;
   const banHtml = failBanner(t) + stuckBanner(t) + handoffBanner(t) + (t.overBudget && t.status === 'open' ? `<div class="banner"><b>Paused at the budget.</b> ${money(t.costUsd)} of ${money(t.budgetUsd)} spent. <div class="row"><button class="btn pri sm" data-act="budget" data-add="5">+ $5</button><button class="btn sm" data-act="budget" data-add="10">+ $10</button><button class="btn sm danger" data-act="stop">Stop job</button></div></div>` : '')
     + (t.status === 'paused' ? '<div class="banner"><b>Paused.</b> Nothing runs on this job until you resume it.</div>' : '')
@@ -544,17 +605,53 @@ function walkthroughHtml(t, list) {
     ${c && c.diff ? `<pre class="diff">${diffHtml(c.diff)}</pre>` : '<div class="hint">No diff to show for this file now.</div>'}
     <div class="hint" style="margin-top:6px">Tour cost ${money(W.costUsd || 0)}, added to this job.</div></div>`;
 }
+// A diff you can comment on: every line knows its file and line number; your comments wait on the job until you send
+// them to the lead as one follow-up (S.review[job id] = [{ path, line, code, text }]).
+function reviewDiffHtml(text, path, notes) {
+  let oldN = 0, newN = 0;
+  return String(text || '').split('\n').map((raw, i) => {
+    const h = raw.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)/);
+    if (h) { oldN = Number(h[1]); newN = Number(h[2]); return `<span class="hh">${esc(raw)}</span>`; }
+    if (raw.startsWith('+++') || raw.startsWith('---')) return esc(raw) + '\n';
+    const kind = raw.startsWith('+') ? 'a' : raw.startsWith('-') ? 'd' : '';
+    const line = kind === 'd' ? oldN : newN;
+    if (kind === 'd') oldN++; else if (kind === 'a') newN++; else { oldN++; newN++; }
+    const mine = notes.filter((n) => n.path === path && n.i === i);
+    return `<span class="dl ${kind}" data-act="diffNote" data-path="${esc(path)}" data-i="${i}" data-line="${line}" data-tip="Click to comment on this line"><i class="ln">${line || ''}</i>${esc(raw) || ' '}</span>${mine.map((n) => `<span class="dnote"><b>You:</b> ${esc(n.text)} <a data-act="diffNoteDel" data-id="${n.id}" title="Remove this comment">remove</a></span>`).join('')}`;
+  }).join('');
+}
+function reviewMessage(notes) {
+  return `Review comments on your changes (${notes.length}). Address each one, then tell me what you changed:\n\n${notes.map((n, k) => `${k + 1}. \`${n.path}\`${n.line ? ` line ${n.line}` : ''}\n   > ${n.code.slice(0, 200)}\n   ${n.text}`).join('\n\n')}`;
+}
+// Committing a job's changes (lib/commit.js): you review the files and the drafted message, then commit. Never pushed.
+function commitCardHtml(t) {
+  const done = t.commit ? `<div class="wcard"><b>${ic('check')} Committed</b> <code>${esc(t.commit.sha.slice(0, 8))}</code> <span class="hint">on ${esc(t.commit.branch)} · ${t.commit.files} file${t.commit.files === 1 ? '' : 's'} · ${ago(t.commit.at)} · not pushed</span><div class="hint">${esc(t.commit.subject)}</div></div>` : '';
+  const C = S.commit && S.commit.id === t.id ? S.commit : null;
+  if (!C) return done;
+  if (!C.pv) return `${done}<div class="wcard">${skel(3)}</div>`;
+  if (!C.pv.can) return `${done}<div class="wcard"><b>Nothing to commit.</b> <span class="hint">${esc(C.pv.why)}</span> <a data-act="commitClose">close</a></div>`;
+  const pv = C.pv;
+  return `${done}<div class="wcard commitcard"><div class="vh"><b>Commit to ${esc(pv.branch)}</b><span class="hint">${esc(String(pv.repo).replace(/^\/home\/[^/]+/, '~'))}</span></div>
+    <textarea id="commitMsg" rows="6" aria-label="Commit message" spellcheck="true">${esc(C.message != null ? C.message : pv.message)}</textarea>
+    <div class="cfiles">${pv.files.map((f) => `<label class="chk"><input type="checkbox" class="commitFile" value="${esc(f.path)}" ${C.off && C.off.has(f.path) ? '' : 'checked'}> <span class="pill">${esc(f.status)}</span> <code>${esc(f.path)}</code></label>`).join('')}</div>
+    <div class="hint">Only the ticked files are committed${pv.others ? `; ${pv.others} other changed file${pv.others === 1 ? '' : 's'} in the project stay${pv.others === 1 ? 's' : ''} as ${pv.others === 1 ? 'it is' : 'they are'}` : ''}. Nothing is pushed.</div>
+    <div class="row"><button class="btn pri sm" data-act="commitDo">Commit</button><button class="btn sm" data-act="commitClose">Cancel</button></div></div>`;
+}
 async function renderChanges(t, body) {
   const list = await api('GET', `/api/tickets/${t.id}/changes`).catch((e) => ({ error: e.message }));
   if (S.job !== t.id || S.jtab !== 'changes') return;
   if (list.error) { body.innerHTML = `<div class="empty">${esc(list.error)}</div>`; return; }
   if (!list.length) { body.innerHTML = '<div class="empty">No files changed on this job.</div>'; return; }
   const live = list.filter((c) => c.state !== 'unchanged').length;
-  body.innerHTML = walkthroughHtml(t, list) + `<div class="row"><span class="hint" style="flex:1">${live} of ${list.length} file${list.length === 1 ? '' : 's'} differ from before this job. Undo restores the copy saved before the first edit here (it never touches git).</span>${live ? '<button class="btn sm danger" data-act="revert" data-path="">Undo all</button>' : ''}</div>` +
+  S.review = S.review || {};
+  const notes = S.review[t.id] || [];
+  const openFiles = new Set([...body.querySelectorAll('details.dfile[open]')].map((d) => d.dataset.path));
+  const bar = notes.length ? `<div class="reviewbar"><b>${notes.length} comment${notes.length === 1 ? '' : 's'}</b><span class="hint" style="flex:1">They go to the lead together, as one follow-up.</span><button class="btn sm" data-act="diffNotesClear">Discard</button><button class="btn pri sm" data-act="diffNotesSend">Send to the lead</button></div>` : '';
+  body.innerHTML = walkthroughHtml(t, list) + bar + `<div class="row"><span class="hint" style="flex:1">${live} of ${list.length} file${list.length === 1 ? '' : 's'} differ from before this job. Click a line to comment on it. Undo restores the copy saved before the first edit here (it never touches git).</span>${live && !['open', 'paused'].includes(t.status) ? `<button class="btn sm" data-act="commitOpen" title="Commit this job's files with a message you review. Nothing is pushed.">${t.commit ? 'Commit again…' : 'Commit…'}</button>` : ''}${live ? '<button class="btn sm danger" data-act="revert" data-path="">Undo all</button>' : ''}</div>${commitCardHtml(t)}` +
     list.map((c) => {
-      const diff = diffHtml(c.diff);
-      return `<div class="diffhead">${pill(c.state === 'unchanged' ? 'queued' : c.state === 'deleted' ? 'failed' : 'done', c.state === 'unchanged' ? (c.revertedAt ? 'undone' : 'same') : c.state)}<span class="p" title="${esc(c.path)}"><bdi>${esc(c.path)}</bdi></span><span class="hint mono">+${c.added} −${c.removed}</span>${c.state !== 'unchanged' ? `<button class="btn sm" data-act="revert" data-path="${esc(c.path)}">Undo</button>` : ''}</div>
-        <div class="hint">by ${esc(c.by.join(', '))}</div>${c.diff ? `<details ${list.length <= 3 ? 'open' : ''}><summary>diff</summary><pre class="diff">${diff}</pre></details>` : ''}`;
+      const count = notes.filter((n) => n.path === c.path).length;
+      return `<div class="diffhead">${pill(c.state === 'unchanged' ? 'queued' : c.state === 'deleted' ? 'failed' : 'done', c.state === 'unchanged' ? (c.revertedAt ? 'undone' : 'same') : c.state)}<span class="p" title="${esc(c.path)}"><bdi>${esc(c.path)}</bdi></span>${count ? `<span class="pill s-ask">${count} comment${count === 1 ? '' : 's'}</span>` : ''}<span class="hint mono">+${c.added} −${c.removed}</span>${c.state !== 'unchanged' ? `<button class="btn sm" data-act="revert" data-path="${esc(c.path)}">Undo</button>` : ''}</div>
+        <div class="hint">by ${esc(c.by.join(', '))}</div>${c.diff ? `<details class="dfile" data-path="${esc(c.path)}" ${list.length <= 3 || count || openFiles.has(c.path) ? 'open' : ''}><summary>diff</summary><pre class="diff review">${reviewDiffHtml(c.diff, c.path, notes)}</pre></details>` : ''}`;
     }).join('');
 }
 async function renderTimeline(t, body) {
@@ -566,12 +663,39 @@ async function renderTimeline(t, body) {
   const x = (v) => Math.max(0, Math.min(100, ((v - t0) / span) * 100));
   if (S.wantReplay && !S.replay) { S.wantReplay = false; S.replay = { job: t.id, t: t0, t0, t1, speed: 30, playing: true }; }
   const R = S.replay && S.replay.job === t.id ? S.replay : null;
-  const rows = tl.rows.sort((a, b) => (b.resident - a.resident) || (a.spans[0].start - b.spans[0].start));
+  // Leads first, each specialist under whoever started it.
+  const byStart = (a, b) => (b.resident - a.resident) || (a.spans[0].start - b.spans[0].start);
+  const ids = new Set(tl.rows.map((r) => r.id));
+  const rows = [];
+  const place = (r, depth) => { rows.push({ ...r, depth }); tl.rows.filter((c) => c.parentId === r.id).sort(byStart).forEach((c) => place(c, depth + 1)); };
+  tl.rows.filter((r) => !r.parentId || !ids.has(r.parentId) || r.resident).sort(byStart).forEach((r) => place(r, 0));
+  for (const r of tl.rows) if (!rows.some((x) => x.id === r.id)) rows.push({ ...r, depth: 0 });
+  const end = (v) => v || Date.now();
+  // The ruler: five to eight ticks at a round step, labelled as time since the job started.
+  const step = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400, 28800, 86400].map((v) => v * 1000).find((v) => span / v <= 8) || 86400000;
+  const ticks = []; for (let v = 0; v <= span; v += step) ticks.push(v);
+  const ruler = `<div class="r axis"><span class="who"></span><div class="lane">${ticks.map((v) => `<span class="tick" style="left:${(v / span) * 100}%">${v ? '+' + dur(v) : clock(t0)}</span>`).join('')}</div><span class="num" style="width:56px"></span></div>`;
+  const grid = ticks.map((v) => `<i class="gl" style="left:${(v / span) * 100}%"></i>`).join('');
+  const cursor = R ? `<i class="cursor" style="left:${x(R.t)}%"></i>` : '';
+  const waits = tl.waits || [], checks = tl.checks || [];
+  const waitMs = waits.reduce((s0, w) => s0 + (end(w.end) - w.start), 0);
+  const youLane = waits.length ? `<div class="r"><span class="who">You</span><div class="lane">${grid}${waits.map((w) => { const a = x(w.start), b = x(end(w.end)); return `<i class="spn wait ${w.end ? '' : 'live'}" style="left:${a}%;width:${Math.max(0.6, b - a)}%" data-tip="${esc(`${w.kind === 'plan' ? 'A plan waited for your decision' : 'A question waited for your answer'} · ${dur(end(w.end) - w.start)}${w.decision ? ' · ' + w.decision : ''} · ${w.text}`)}"></i>`; }).join('')}${cursor}</div><span class="num hint" style="width:56px">${dur(waitMs)}</span></div>` : '';
+  const checkLane = checks.length ? `<div class="r"><span class="who">Checks</span><div class="lane">${grid}${checks.map((c) => `<b class="mark ${c.ok ? 'ok' : 'bad'}" style="left:${x(c.t)}%" data-tip="${esc(`${clock(c.t)} · ${c.text}`)}">${c.ok ? '✓' : '✕'}</b>`).join('')}${cursor}</div><span class="num hint" style="width:56px">${checks.filter((c) => !c.ok).length ? `${checks.filter((c) => !c.ok).length} failed` : 'passed'}</span></div>` : '';
+  const toolKind = (n) => (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(n) ? 'edit' : /^(Bash|script|run_command)$/.test(n) ? 'run' : /^(Read|Grep|Glob|WebSearch|WebFetch|search_|office_)/.test(n) ? 'read' : 'office');
+  const agentLane = (r) => `<div class="r"><span class="who" style="padding-left:${r.depth * 12}px" data-act="sel2" data-id="${r.id}" data-tip="${esc(`${r.persona} · ${r.model}`)}">${r.depth ? '└ ' : ''}${esc(r.persona)}</span><div class="lane tall">${grid}${r.spans.map((sp) => { const a = x(sp.start), b = x(end(sp.end)); return `<i class="spn ${r.resident ? 'res' : ''} ${sp.ok === false ? 'bad' : ''} ${sp.running ? 'live' : ''}" style="left:${a}%;width:${Math.max(0.6, b - a)}%" data-tip="${esc(r.persona)} · ${dur(end(sp.end) - sp.start)} · ${sp.running ? 'working' : money(sp.costUsd)}"></i>`; }).join('')}${(r.tools || []).map((c) => { const a = x(c.start), b = x(c.end); return `<i class="tool k-${toolKind(c.name)} ${c.ok ? '' : 'bad'}" style="left:${a}%;width:${Math.max(0.25, b - a)}%" data-tip="${esc(`${c.name} · ${dur(c.end - c.start)}${c.ok ? '' : ' · failed'} · ${clock(c.start)}`)}"></i>`; }).join('')}${cursor}</div><span class="num" style="width:56px">${money(r.spans.reduce((s0, sp) => s0 + sp.costUsd, 0))}</span></div>`;
+  // Where the time went: tools by total time, across everyone on the job.
+  const agg = {};
+  for (const r of rows) for (const c of r.tools || []) { const g = agg[c.name] || (agg[c.name] = { name: c.name, calls: 0, ms: 0, failed: 0 }); g.calls++; g.ms += c.end - c.start; if (!c.ok) g.failed++; }
+  const top = Object.values(agg).sort((a, b) => b.ms - a.ms).slice(0, 8), topMs = Math.max(1, ...top.map((g) => g.ms));
+  const workMs = rows.reduce((s0, r) => s0 + r.spans.reduce((q, sp) => q + (end(sp.end) - sp.start), 0), 0);
+  const where = `<div class="tlsum"><div><div class="label">Where the time went</div><div class="ostats"><div><div class="big">${dur(span)}</div><div class="hint">start to ${tl.end ? 'finish' : 'now'}</div></div><div><div class="big">${dur(workMs)}</div><div class="hint">agents working${rows.length > 1 ? ` (${rows.length} agents, added up)` : ''}</div></div>${waits.length ? `<div><div class="big">${dur(waitMs)}</div><div class="hint">waiting for you · ${pct(Math.min(1, waitMs / span))} of the job</div></div>` : ''}</div></div>
+    ${top.length ? `<div><div class="label">Tools by time</div>${top.map((g) => `<div class="hbar"><span class="n"><i class="tkey k-${toolKind(g.name)}"></i>${esc(g.name)}</span><span class="t" data-tip="${esc(`${g.name}: ${g.calls} call${g.calls === 1 ? '' : 's'}, ${dur(g.ms)} in all${g.failed ? `, ${g.failed} failed` : ''}`)}"><i class="k-${toolKind(g.name)}" style="width:${(g.ms / topMs) * 100}%"></i></span><span class="v">${g.calls}× · ${dur(g.ms)}</span></div>`).join('')}</div>` : ''}</div>`;
   body.innerHTML = `<div class="row"><span class="hint" style="flex:1">${whenAt(t0)} → ${tl.end ? whenAt(tl.end) : 'now'} · ${dur(span)}</span>
       ${R ? `<button class="btn sm" data-act="rpPlay">${R.playing ? '⏸ Pause' : '▶ Play'}</button><select id="rpSpeed">${[10, 30, 120].map((v) => `<option value="${v}" ${R.speed === v ? 'selected' : ''}>${v}×</option>`).join('')}</select><button class="btn sm" data-act="rpExit">Exit replay</button>` : '<button class="btn sm" data-act="replay">▶ Replay</button>'}</div>
     ${R ? `<input type="range" id="rpSeek" min="0" max="1000" value="${Math.round(((R.t - t0) / span) * 1000)}" style="width:100%"><div class="hint mono">${new Date(R.t).toLocaleTimeString()} · +${dur(R.t - t0)}</div>` : ''}
-    <div class="tl">${rows.map((r) => `<div class="r"><span class="who" data-act="sel2" data-id="${r.id}">${esc(r.persona)}</span><div class="lane">${r.spans.map((sp) => { const a = x(sp.start), b = x(sp.end || Date.now()); return `<i class="spn ${r.resident ? 'res' : ''} ${sp.ok === false ? 'bad' : ''} ${sp.running ? 'live' : ''}" style="left:${a}%;width:${Math.max(0.6, b - a)}%" data-tip="${esc(r.persona)} · ${dur((sp.end || Date.now()) - sp.start)} · ${sp.running ? 'working' : money(sp.costUsd)}"></i>`; }).join('')}${R ? `<i class="cursor" style="left:${x(R.t)}%"></i>` : ''}</div><span class="num" style="width:56px">${money(r.spans.reduce((s, sp) => s + sp.costUsd, 0))}</span></div>`).join('')}</div>
-    ${R ? `<div class="label" style="margin-top:14px">Process tree at this moment</div>${jobTreeHtml(t, tl, R.t)}<div class="label" style="margin-top:14px">What had happened by then</div>${threadHtml(t, R.t)}` : `<div class="hint" style="margin-top:8px"><span style="color:var(--accent)">■</span> lead &nbsp; <span style="color:var(--run)">■</span> staff &nbsp; <span style="color:var(--fail)">■</span> did not finish. Replay steps through the job: the process tree and the thread as they were at each moment.</div>`}`;
+    <div class="tl">${ruler}${youLane}${rows.map(agentLane).join('')}${checkLane}</div>
+    <div class="hint tlkey"><span><i class="sw res"></i>lead</span><span><i class="sw"></i>specialist</span><span><i class="sw bad"></i>did not finish</span><span><i class="sw wait"></i>waiting for you</span><span><i class="tkey k-read"></i>reading and searching</span><span><i class="tkey k-edit"></i>editing</span><span><i class="tkey k-run"></i>commands and scripts</span><span><i class="tkey k-office"></i>office tools</span></div>
+    ${R ? `<div class="label" style="margin-top:14px">Process tree at this moment</div>${jobTreeHtml(t, tl, R.t)}<div class="label" style="margin-top:14px">What had happened by then</div>${threadHtml(t, R.t)}` : `${where}${linkedJobsHtml(t)}<div class="hint" style="margin-top:8px">Replay steps through the job: the process tree and the thread as they were at each moment.</div>`}`;
   const seek = $('#rpSeek');
   if (seek) seek.oninput = (e) => { R.t = t0 + (span * Number(e.target.value)) / 1000; R.playing = false; S.jbodyKey = null; dirty(); };
   const sp = $('#rpSpeed');

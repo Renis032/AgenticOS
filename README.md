@@ -3,29 +3,25 @@
 [![CI](https://github.com/Renis032/AgenticOS/actions/workflows/ci.yml/badge.svg)](https://github.com/Renis032/AgenticOS/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Node.js 18+](https://img.shields.io/badge/node-%3E%3D18-339933)
-![Platform: Ubuntu](https://img.shields.io/badge/platform-Ubuntu-E95420)
+![Platform: Linux, macOS, Windows](https://img.shields.io/badge/platform-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-555)
 ![No runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen)
 
 **A permanent team of Claude agents, run like an operating system.** Every agent is a process in one live tree, every
-task is a job, and the team remembers what it learned. A desktop app for Ubuntu over a local Node backend, using your
-Claude Code login. Everything runs on your computer.
+task is a job, and the team remembers what it learned. A desktop app over a local Node backend, using your Claude Code
+login: a native window on Ubuntu, an Electron app on macOS, Windows and other Linux, or your browser anywhere.
+Everything runs on your computer.
 
 ![Today: what needs you, who is working, what finished](docs/screenshots/today.png)
 
-## What's new
+## What's new in 0.2
 
-- **Talk to a lead**: ask a lead a question, or ask it to add or change a job, without interrupting its work. Every change is
-  a card you confirm.
-- **Outside text is treated as data**: jobs from GitHub issues and email are fenced and run with tighter limits.
-- **Knowledge search for agents**: words and meaning combined, inside each agent's own team.
-- **Survives API outages**: temporary errors are retried, and a circuit breaker pauses new work until the service is back.
-- **Job priority** and a limit on how many jobs leads work on at once.
-- **A trace per job**, exportable as OpenTelemetry JSON.
-- **An eval gate on instruction changes**, with one-click rollback to the last good instructions.
-- **A tamper-evident record** of who approved what.
-- **Deeper** rewrites a job draft into a fuller version for you to review, and the Brain's **Meaning view** places similar knowledge together.
+- **See where a job's time went**: the timeline is a waterfall with every tool call, the time spent waiting for you, and check runs.
+- **Close the loop yourself**: comment on a job's diff line by line, then commit its files with a message you review.
+- **Charts that answer questions**: spend by team, usage against the limit with a projection, and cost per successful job over time.
 
-Full history in [CHANGELOG.md](CHANGELOG.md).
+Everything else is in [CHANGELOG.md](CHANGELOG.md).
+
+![Approving a plan, then the job finishing with its checks passed](docs/screenshots/demo.gif)
 
 ## Why
 
@@ -39,7 +35,8 @@ it's doing or what it costs. Agentic OS gives you a standing team instead:
 - **"Done" means checked.** The office runs each project's checks itself after the lead answers; only real exit codes
   close a job, and a failure goes back to the lead with the output.
 - **You stay in control.** Big jobs start with a plan and a cost estimate you approve; terminal commands, web access
-  and edits outside a job's project follow rules you set; nothing is ever committed or pushed for you.
+  and edits outside a job's project follow rules you set; agents never commit or push, and a job's changes are
+  committed only when you click Commit.
 - **It gets cheaper and better on its own.** Mechanical work goes through exact, free scripts instead of the model;
   the model and effort for each task are chosen by expected value; failed or reworked jobs turn into lessons.
 
@@ -60,6 +57,11 @@ it's doing or what it costs. Agentic OS gives you a standing team instead:
   and a screenshot go to the lead
 - **Jobs that follow from jobs**: chain them ("then do this", with the result passed along), fork one from any moment
   of its thread to try another way, and get a guided walkthrough of what a job changed
+- **Review and commit**: click a line of a job's diff to comment on it and send the comments to the lead together;
+  when you are happy, commit that job's files with a drafted message you edit. Your other changes stay out of it and
+  nothing is pushed
+- **A timeline you can read**: a waterfall of every agent's turns and tool calls, the time a plan or question waited
+  for you, check runs, and which tools took the time; chains and forks drawn as a graph
 - **Separate workspaces**: two jobs on the same git project each work in their own git worktree; you review the diff
   and apply it, nothing is committed
 - **Project memory**: your instructions, decisions and known failures per project; each job gets only what is
@@ -77,14 +79,21 @@ it's doing or what it costs. Agentic OS gives you a standing team instead:
 - **Projects**: where each personal project stands, with one-click *Continue*
 - **Ask the office** (Ctrl+J): "what did Renko do yesterday?", "why did #37 cost $22?", answered from your own jobs,
   memories and libraries for under a cent
-- **Cost per successful job**, per lead and per project, next to your plan's usage windows; work is held, resumed or
-  scheduled around the limits, with an optional daily spending cap
+- **Cost per successful job**, per lead and per project and week by week, next to your plan's usage windows with a
+  projection of when you would reach the limit; plans show what they will likely cost from how past estimates turned
+  out; work is held, resumed or scheduled around the limits, with an optional daily spending cap
+- **Find and repeat**: filter jobs by state, project, lead, date and cost; start a job from a template and have it
+  repeat as a routine
+- **Share a team**: export a lead with its instructions and specialists as a file; import one and review it before
+  anything is created
+- **On your phone**: with a Telegram bot you can approve, answer and start jobs; a read-only page on your own network
+  (off by default, paired with a one-time code) shows what waits for you and who is working
 - **Access controls**: web access on or off, folders agents may always edit, commands that never run or run without
   asking, and lessons you review before agents use them
 - **Undo** for every file an agent changed, per job
 - **Three looks** (Champagne, Graphite, Midnight), each light and dark
-- **Self-tests**: an API check and a window check that run on a throwaway office and spend nothing, and an agent eval
-  that checks the agents still follow the rules after their instructions change
+- **Self-tests**: unit tests, an API check and a window check that run on a throwaway office and spend nothing, and an
+  agent eval that checks the agents still follow the rules after their instructions change
 
 ## Try it in 30 seconds
 
@@ -93,9 +102,18 @@ git clone https://github.com/Renis032/AgenticOS.git ~/agent-workplace && cd ~/ag
 ./agentos demo
 ```
 
-The demo opens a throwaway office with made-up projects and stand-in agents. It needs no Claude account and spends
-nothing. Approve the plan on the waiting job to watch it finish, and see a second Renko desk take a job while Renko
-is busy. Close the window and the demo is gone.
+The demo opens a throwaway office for **Fernhill Outdoor**, a made-up online shop for hiking gear, as if it had run its
+work through the office for twelve weeks. It needs no Claude account and spends nothing: the agents are stand-ins with
+canned answers. There are three teams (engineering, marketing, market research) with their specialists, four projects
+with real files, and about 70 finished jobs with costs, plans, failed checks and ratings, so every chart has something
+to show. Things to try:
+
+- **Approve the plan** on the back-in-stock job and watch it finish with its checks passing.
+- **Answer Iris's question** about the December newsletter with one click.
+- Open the checkout fix, go to **Changes**, click a line to comment on it, then **Commit** it (to the demo's own repository).
+- See **Processes** (two specialists are working for Theo), **Usage** and the **Timeline** of a finished job.
+
+Close the window and the demo is gone. It takes about a minute to set up.
 
 ## Install
 
@@ -106,11 +124,13 @@ installer, clones the office into `~/agent-workplace`, runs the setup and opens 
 curl -fsSL https://raw.githubusercontent.com/Renis032/AgenticOS/main/install.sh | bash
 ```
 
-On Windows, use the [desktop app](#desktop-app-macos-windows-linux). Or install by hand:
+On Windows, use the [desktop app](#desktop-app-macos-windows-linux). Releases have a Linux AppImage and .deb attached
+([latest](https://github.com/Renis032/AgenticOS/releases/latest)). Or install by hand:
 
 You need **Node.js 18+** and **[Claude Code](https://claude.com/claude-code)** (`claude` on your `PATH`), signed in
 with your Claude login or given an Anthropic API key in Preferences → Account. On Ubuntu (or another Linux with GTK) the
-desktop window needs `sudo apt install python3-gi gir1.2-webkit2-4.1`; on macOS, WSL or a Linux without it, the office
+desktop window needs `sudo apt install python3-gi gir1.2-webkit2-4.1` (`gir1.2-webkit2-4.0` on Ubuntu 22.04; add
+`python3-gi-cairo` for screenshots in a job's preview); on macOS, WSL or a Linux without it, the office
 opens in your default browser instead (`./agentos --browser` asks for that anywhere). Nothing to `npm install`: the
 app has no dependencies.
 
@@ -176,12 +196,38 @@ signing (an Apple Developer ID and notarization; a Windows code-signing certific
 | **Retrieval and memory** | BM25 merged with embeddings by reciprocal rank fusion, falling back to words alone · knowledge scoped per team · per-project memory where each job gets only what is relevant · fresh sessions per job with handoffs |
 | **Cost** | Models and effort chosen by expected value · free scripts for mechanical work · per-job budgets and a daily cap · context-size reminders · cost per successful job |
 | **Security** | Local-only server behind an app token · outside text fenced as data, with web tools and network commands off on those jobs · Docker sandbox per project · edit scopes and git worktrees · command approval · secret detection |
-| **Human control** | Plan approval with a cost estimate · confirmation cards · per-job undo · nothing is ever committed or pushed for you |
-| **Observability** | A live process tree · a job timeline with replay · a trace per job with OpenTelemetry export · usage reports · a hash-chained record of decisions, shown in Health |
-| **Testing** | An API check and a click-through window check on a throwaway office with stand-in agents, spending nothing |
+| **Human control** | Plan approval with a cost estimate, checked against how past estimates turned out · confirmation cards · per-job undo · line comments on a job's diff · agents never commit or push; you commit a job's files with one click |
+| **Observability** | A live process tree · a job timeline as a waterfall of turns, tool calls, waits and checks, with replay · a trace per job with OpenTelemetry export · spend, limits and cost per success as charts · a hash-chained record of decisions, shown in Health |
+| **Testing** | Unit tests for the pure parts · an API check and a click-through window check on a throwaway office with stand-in agents, spending nothing · type checking for files that opt in |
 
 The network limit on outside-text jobs matches known commands and can be got around, so a project that takes outside
 jobs should also use the Docker sandbox. The decision record shows tampering; it can't prevent it.
+
+## How it differs from subagents in a Claude Code chat
+
+| | A Claude Code chat with subagents | Agentic OS |
+|---|---|---|
+| **Lifetime** | Ends with the chat | Leads are permanent processes with memory, a team library and project handoffs |
+| **Who decides "done"** | The model says so | The office runs the project's checks; exit codes decide, and failures go back |
+| **Several jobs at once** | One conversation | A queue with priority, parallel desks, a worktree per job on the same project |
+| **Cost** | One model for everything, shown per session | A model and effort per task, free scripts for mechanical work, cost per successful job |
+| **When you are away** | Waits in a terminal | Notifications, Telegram, an overnight queue with a spending cap |
+| **What happened** | Scroll back | A timeline, a trace, per-job undo, a record of every approval |
+
+It is built on Claude Code, not instead of it: every agent is a `claude` process, and your own chats can search the
+office's jobs and memory through its MCP server.
+
+## Roadmap
+
+Not promises, and in no fixed order:
+
+- Signed macOS and Windows builds attached to releases
+- Team files that carry a team's skills and library pages, not only its instructions
+- HTTPS and a QR code for pairing on the phone page
+- Type checking for the rest of the server, and for the window's code
+- More of the window's code split by app, with tests for the pure parts of it
+
+Ideas and problems are welcome as [issues](https://github.com/Renis032/AgenticOS/issues).
 
 ## How it works
 
@@ -190,8 +236,8 @@ flowchart LR
   you([You]) --> win[Window<br/>WebKitGTK]
   win -- token-protected HTTP --> srv[Node server<br/>jobs · state · limits]
   srv -- routing rules --> lead
-  srv -- no rule matched --> god[God<br/>dispatcher, Haiku]
-  god -- assign --> lead[Leads<br/>one long-running claude each]
+  srv -- no rule matched --> disp[Dispatcher<br/>Haiku]
+  disp -- assign --> lead[Leads<br/>one long-running claude each]
   lead -- delegate --> staff[Specialists<br/>started per task]
   lead & staff -- office tools over MCP --> srv
   lead & staff -- hook on every tool call --> srv
@@ -209,8 +255,8 @@ undo), redirects mechanical shell commands to scripts, and delivers mail between
 |---|---|
 | ![A job waiting for plan approval](docs/screenshots/job-plan.png) | ![A finished job whose checks passed](docs/screenshots/job-checks.png) |
 | **A job that needs you.** The lead proposes a plan with a cost estimate; approve, change or reject it in place. | **Checked, not just claimed.** The office ran the project's checks after the answer; only exit codes close the job. |
-| ![Projects, their handoffs and what the office remembers](docs/screenshots/projects.png) | ![Cost per successful job](docs/screenshots/usage.png) |
-| **Projects.** Where each project stands, from its handoff, and what the office remembers about it. | **Cost per successful job**, per lead and per project, next to office spend. |
+| ![Projects, their handoffs and what the office remembers](docs/screenshots/projects.png) | ![Spend by team, activity and cost per successful job](docs/screenshots/usage.png) |
+| **Projects.** Where each project stands, from its handoff, and what the office remembers about it. | **Usage.** Spend by team with a value axis, half a year of activity, and cost per successful job. |
 | ![Drafting a new team lead](docs/screenshots/lead-wizard.png) | ![The brain's knowledge map](docs/screenshots/brain.png) |
 | **A new team lead** drafted from a plain description, shown here in the Graphite look. | **Brain.** Agents, memories, library pages, skills, handoffs and projects as one graph you can drag, search and scrub through time. |
 | ![The process tree](docs/screenshots/processes.png) | ![A finished job in the light theme](docs/screenshots/jobs-light.png) |
@@ -218,11 +264,11 @@ undo), redirects mechanical shell commands to scripts, and delivers mail between
 | ![Talking to a lead, with a draft job to confirm](docs/screenshots/talk-lead.png) | ![Reliability and the record of decisions in Health](docs/screenshots/reliability.png) |
 | **Talk to a lead.** Ask a question or request a job; what it drafts waits on a card for you to edit and confirm. | **Reliability.** Service state, the job limit, how knowledge search is running and who decided what. |
 | ![The overnight queue](docs/screenshots/overnight.png) | ![A job's timeline with trace export](docs/screenshots/job-timeline.png) |
-| **Overnight.** Queue jobs, set a spending cap and read one report in the morning. | **Timeline.** Who worked when and what it cost, with replay and an OpenTelemetry trace export. |
-| ![The New job page with a priority chosen](docs/screenshots/new-job.png) | |
-| **New job.** Choose the project, priority and effort, or let the office decide. | |
+| **Overnight.** Queue jobs, set a spending cap and read one report in the morning. | **Timeline.** A waterfall of turns, tool calls, waits and checks, with replay and an OpenTelemetry trace export. |
+| ![The New job page with a priority chosen](docs/screenshots/new-job.png) | ![A job's diff with the commit card open](docs/screenshots/job-changes.png) |
+| **New job.** Choose the project, priority and effort, or let the office decide. | **Review and commit.** Comment on a line of the diff, or commit that job's files with a message you edit. |
 
-All screenshots come from the demo office (`npm run screenshots` regenerates them).
+All screenshots come from the demo office, a made-up shop (`npm run screenshots` regenerates them).
 
 ## Privacy and safety
 
@@ -231,9 +277,12 @@ All screenshots come from the demo office (`npm run screenshots` regenerates the
 - Your jobs, conversations, memories and configuration never leave your computer except as prompts to Claude through
   your own Claude Code login.
 - Agents edit only inside the job's project (other folders ask first), run terminal commands only as you allow, reach
-  the web only if you let them, and never commit or push. Jobs from GitHub issues or email get no web tools or network
+  the web only if you let them, and never commit or push (a commit happens only when you click Commit on a job). Jobs from GitHub issues or email get no web tools or network
   commands, and every office command on them asks first. Every change can be undone per job, and stopping a job
   stops every process it started.
+
+- The read-only phone page is off unless you turn it on. While it is on, a second server answers devices on your
+  network that you have paired; it has no way to start or change anything.
 
 See [SECURITY.md](SECURITY.md) for the full picture and how to report a problem.
 
@@ -253,10 +302,12 @@ See [SECURITY.md](SECURITY.md) for the full picture and how to report a problem.
 
 ```bash
 npm install        # development tools only (ESLint)
-npm test           # syntax of every file + the API check on a throwaway office (seconds, nothing spent)
+npm test           # syntax of every file, the unit tests, and the API check on a throwaway office (under a minute, nothing spent)
+npm run test:unit  # the unit tests alone (test/, a second)
 npm run lint
-npm run test:ui    # clicks through the whole window on a virtual screen (about 45 s, needs Xvfb)
-npm run screenshots  # regenerates docs/screenshots from the demo office (needs Xvfb)
+npm run typecheck  # files marked // @ts-check; needs: npm install --no-save typescript@5.6 @types/node@18
+npm run test:ui    # clicks through the whole window (about a minute; on Xvfb when installed, else offscreen)
+npm run screenshots  # regenerates docs/screenshots from the demo office
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the layout, conventions and how to send a change, and

@@ -1,7 +1,7 @@
 {
   "name": "agentic-os",
-  "version": "0.1.0",
-  "description": "A permanent team of Claude agents, run like an operating system: every agent is a process, every task is a job. Desktop app for Ubuntu.",
+  "version": "0.2.0",
+  "description": "A permanent team of Claude agents, run like an operating system: every agent is a process, every task is a job. Desktop app for Linux, macOS and Windows.",
   "license": "MIT",
   "author": "Renis Myumyun",
   "private": true,
@@ -20,7 +20,8 @@
     "multi-agent",
     "agent-orchestration",
     "desktop-app",
-    "ubuntu"
+    "ubuntu",
+    "electron"
   ],
   "engines": {
     "node": ">=18"
@@ -33,7 +34,9 @@
     "setup": "./agentos setup",
     "check": "node scripts/check-syntax.js",
     "lint": "eslint .",
-    "test": "node scripts/check-syntax.js && node scripts/api-check.js",
+    "typecheck": "tsc -p jsconfig.json",
+    "test": "node scripts/check-syntax.js && node --test test/*.test.js && node scripts/api-check.js",
+    "test:unit": "node --test test/*.test.js",
     "test:ui": "node scripts/ui-check.js",
     "test:sandbox": "node scripts/sandbox-check.js",
     "test:soak": "node scripts/soak-check.js",

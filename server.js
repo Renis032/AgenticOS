@@ -229,6 +229,7 @@ const { guard } = require('./lib/access').install({
 // ---------------------------------------------------------------- plans for big tickets (lib/plans.js)
 
 const { decidePlan, proposePlan, planGate, reportEvidence } = require('./lib/plans').install({ audit,
+  tickets,
   touchTicket,
   overnight: live(() => overnight),
   addEvent: (...a) => addEvent(...a),
@@ -490,6 +491,8 @@ const server = http.createServer(async (req, res) => {
     if (await providers.routeHttp(req, res, url, p, body, json)) return;
     if (await projectMemory.route(req, res, url, p, body, json)) return;
     if (await workspaces.route(req, res, url, p, body, json)) return;
+    if (await commits.route(req, res, url, p, body, json)) return;
+    if (await phone.route(req, res, url, p, body, json)) return;
     if (await walkthrough.route(req, res, url, p, body, json)) return;
     if (await overnight.route(req, res, url, p, body, json)) return;
     if (await preview.route(req, res, url, p, body, json)) return;
@@ -632,6 +635,10 @@ function briefExtras(t) {
 const projectMemory = require('./lib/project-memory').install({ DATA, agents, findSecret: require('./lib/secrets').findSecret, fs, newId, now, path, readJson, ticketOfAgent });
 // Jobs on the same git project work in their own worktrees (lib/workspaces.js).
 const workspaces = require('./lib/workspaces').install({ DATA, fs, home, now, path, readJson, thread, tickets, touchTicket, onSettled: (t) => { jobLinks.settled(t); overnight.tick(); } });
+// Committing a job's changes on the user's click, never pushed (lib/commit.js).
+const commits = require('./lib/commit').install({ audit, now, thread, tickets, touchTicket });
+// A read-only view for a phone on the local network, off until turned on (lib/phone.js).
+const phone = require('./lib/phone').install({ DATA, PORT, agents, audit, broadcast: (...a) => broadcast(...a), fs, limitsView, now, path, readJson, redact: require('./lib/secrets').redact, tickets });
 // Interrupted jobs and stuck agents (lib/recovery.js).
 const recovery = require('./lib/recovery').install({ ACTIVE, agents, broadcast, enqueueResident, eventsOf, now, readJson, restartResident, thread, tickets, touchTicket });
 setInterval(() => { try { recovery.watchdog(); } catch {} }, 60000).unref();
@@ -666,11 +673,12 @@ const retrieval = require('./lib/retrieval').install({ DATA, MEMORY_DIR, agents,
 // Chatting with a lead: answers, and job changes the user confirms (lib/lead-chat.js).
 const leadChat = require('./lib/lead-chat').install({ audit, DATA, agents, createTicket, facts: askOffice.facts, followUp, fs, newId, now, oneShot: askOffice.oneShot, path, readJson, readMemory, thread, tickets, touchTicket });
 // Ready-made teams and the user's own, opened in the wizard's review form (lib/team-templates.js).
-const teamTemplates = require('./lib/team-templates').install({ DATA, agents, fs, path, readJson });
+const teamTemplates = require('./lib/team-templates').install({ DATA, agents, findSecret: require('./lib/secrets').findSecret, fs, path, readJson });
 setInterval(() => backups.maybeDaily(), 3600000).unref();
 
 const shutdown = () => {
   shuttingDown = true;
+  try { phone.stop(); } catch {}
   telegram.stop();
   try { preview.stopAll(); } catch {}
   for (const p of procs.values()) { try { process.kill(-p.pid, 'SIGTERM'); } catch {} }

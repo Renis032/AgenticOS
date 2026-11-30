@@ -46,7 +46,7 @@ command line), never by an agent:
 | `prompt-size` | how many tokens each role's fixed instructions and office tools take (what every call re-sends), by section |
 | `agent-eval` | after changing agent instructions: real agents on a cheap model in a throwaway office, checking they read in parts, use scripts, refuse to commit, propose plans and save handoffs (a few cents); `--json` for the office's own scheduled runs |
 
-- **Agents** call them through the `script` tool, which every agent has, God included. Each script is tagged `for: all | lead | office` in the manifest, and an agent sees only the scripts meant for it (office ones for the team that maintains this office), which keeps every call's tool list short. A hook blocks shell commands
+- **Agents** call them through the `script` tool, which every agent has, the dispatcher included. Each script is tagged `for: all | lead | office` in the manifest, and an agent sees only the scripts meant for it (office ones for the team that maintains this office), which keeps every call's tool list short. A hook blocks shell commands
   a script already covers (`wc`, `find -name`, `diff`/`cmp`, `xmllint --noout`, `git status`, `git diff --stat`, `sed -n A,Bp file`,
   recursive `grep -r`) and tells the agent which script to call, with the arguments already translated. A leading `cd dir &&`,
   `timeout N` and a trailing `| head`/`| tail` don't hide a command from it. The Health sheet shows script runs and redirected commands per agent. Agents
@@ -56,7 +56,7 @@ command line), never by an agent:
   them in the `script` tool, and git ignores them with the rest of `teams/`. The prompt points agents at them.
 - **Routing**: tickets without a project go through `route` first. A path or keywords that clearly belong to one
   lead send the ticket straight there (projects have `keywords`, editable under ⚙; "Personal projects" also uses
-  its subfolder names). God is asked only when nothing matches or two leads match.
+  its subfolder names). The dispatcher is asked only when nothing matches or two leads match.
 - **Libraries**: the "All pages" list at the end of each INDEX.md is kept up to date by `library-check` after every
   note. A tidy-up runs the check first and wakes the lead only for duplicates or stale references.
 - **Weekly review**: `weekly-report` writes the report. The lead is involved only when something went wrong (a 👎,
