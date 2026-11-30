@@ -255,14 +255,14 @@ undo), redirects mechanical shell commands to scripts, and delivers mail between
 |---|---|
 | ![A job waiting for plan approval](docs/screenshots/job-plan.png) | ![A finished job whose checks passed](docs/screenshots/job-checks.png) |
 | **A job that needs you.** The lead proposes a plan with a cost estimate; approve, change or reject it in place. | **Checked, not just claimed.** The office ran the project's checks after the answer; only exit codes close the job. |
-| ![Projects, their handoffs and what the office remembers](docs/screenshots/projects.png) | ![Spend by team, activity and cost per successful job](docs/screenshots/usage.png) |
-| **Projects.** Where each project stands, from its handoff, and what the office remembers about it. | **Usage.** Spend by team with a value axis, half a year of activity, and cost per successful job. |
+| ![Projects, their handoffs and what the office remembers](docs/screenshots/projects.png) | ![Plan usage with a projection, spend by team and model, and activity](docs/screenshots/usage.png) |
+| **Projects.** Where each project stands, from its handoff, and what the office remembers about it. | **Usage.** Both plan windows with a projection to the reset, spend by team and by model, and half a year of activity. |
 | ![Drafting a new team lead](docs/screenshots/lead-wizard.png) | ![The brain's knowledge map](docs/screenshots/brain.png) |
 | **A new team lead** drafted from a plain description, shown here in the Graphite look. | **Brain.** Agents, memories, library pages, skills, handoffs and projects as one graph you can drag, search and scrub through time. |
 | ![The process tree](docs/screenshots/processes.png) | ![A finished job in the light theme](docs/screenshots/jobs-light.png) |
 | **Processes.** Every agent as a process: model and effort, state, current job, activity and cost. | **Light or dark**, following the system or picked in Preferences. |
-| ![Talking to a lead, with a draft job to confirm](docs/screenshots/talk-lead.png) | ![Reliability and the record of decisions in Health](docs/screenshots/reliability.png) |
-| **Talk to a lead.** Ask a question or request a job; what it drafts waits on a card for you to edit and confirm. | **Reliability.** Service state, the job limit, how knowledge search is running and who decided what. |
+| ![Talking to a lead, with a draft job to confirm](docs/screenshots/talk-lead.png) | ![Reliability, the record of decisions, lessons and the agent eval in Health](docs/screenshots/reliability.png) |
+| **Talk to a lead.** Ask a question or request a job; what it drafts waits on a card for you to edit and confirm. | **Health.** Service state, the job limit, knowledge search, who decided what, lessons kept each week and the agent eval run by run. |
 | ![The overnight queue](docs/screenshots/overnight.png) | ![A job's timeline with trace export](docs/screenshots/job-timeline.png) |
 | **Overnight.** Queue jobs, set a spending cap and read one report in the morning. | **Timeline.** A waterfall of turns, tool calls, waits and checks, with replay and an OpenTelemetry trace export. |
 | ![The New job page with a priority chosen](docs/screenshots/new-job.png) | ![A job's diff with the commit card open](docs/screenshots/job-changes.png) |

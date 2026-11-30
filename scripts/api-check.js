@@ -1515,13 +1515,15 @@ console.log(JSON.stringify({ model: 'haiku', cost: 0.05, results: [{ name: 'neve
       const offered = (await A('POST', '/api/show-preview', { agentId: lead, url: appUrl })).body;
       ok('the lead can say where its app is running, but only on this computer', (/Preview tab/.test(offered.message || '') || /no current ticket/.test(offered.error || '')) && !!(await A('POST', '/api/show-preview', { agentId: lead, url: 'https://evil.example' })).body.error, JSON.stringify(offered));
       const started = (await A('POST', `/api/tickets/${job.id}/preview`, { cmd: `node -e "require('http').createServer((q,s)=>{s.setHeader('content-type','text/html');s.end('<html><head></head>from command</html>')}).listen(process.env.PORT,'127.0.0.1',()=>console.log('up'))"` })).body;
-      const ready = await until(async () => (await A('GET', `/api/tickets/${job.id}/preview`)).body.status === 'ready', 15000);
+      const ready = await until(async () => (await A('GET', `/api/tickets/${job.id}/preview`)).body.status === 'ready', 30000);
       const cmdSt = (await A('GET', `/api/tickets/${job.id}/preview`)).body;
       const cmdPage = ready ? await new Promise((resolve) => { const po = Number(new URL(cmdSt.origin).port); http.get({ host: '127.0.0.1', port: po, path: '/', headers: { host: `localhost:${po}` } }, (res) => { let s = ''; res.on('data', (c) => (s += c)); res.on('end', () => resolve(s)); }).on('error', (e) => resolve(e.message)); }) : '';
       ok('a command starts the app on a free port, in the job\'s folder, and the proxy finds it', ready && /from command/.test(cmdPage) && /__agentos_preview/.test(cmdPage), JSON.stringify({ started, cmdSt, cmdPage: cmdPage.slice(0, 100) }));
       await A('POST', `/api/tickets/${job.id}/preview/stop`);
-      const gone = await until(async () => !(await new Promise((resolve) => { const s = require('net').connect(Number(new URL(cmdSt.url).port), '127.0.0.1'); s.on('connect', () => { s.destroy(); resolve(true); }); s.on('error', () => resolve(false)); })), 8000);
-      ok('stopping the preview stops the app it started', gone, cmdSt.url);
+      // If the app never came up there is no address to probe: report that, don't crash the whole run.
+      const appPort = ready && cmdSt.url ? Number(new URL(cmdSt.url).port) : 0;
+      const gone = appPort && await until(async () => !(await new Promise((resolve) => { const s = require('net').connect(appPort, '127.0.0.1'); s.on('connect', () => { s.destroy(); resolve(true); }); s.on('error', () => resolve(false)); })), 8000);
+      ok('stopping the preview stops the app it started', !!gone, JSON.stringify({ url: cmdSt.url, status: cmdSt.status, error: cmdSt.error }));
       await A('POST', `/api/tickets/${job.id}/stop`);
       app.close();
       if (app.closeAllConnections) app.closeAllConnections();

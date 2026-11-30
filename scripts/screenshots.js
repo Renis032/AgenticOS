@@ -33,10 +33,10 @@ const SHOTS = [
   { name: 'job-changes', wait: 2500, js: `const t = ${find('/checkout total/i')}; S.job = t.id; S.jtab = 'changes'; S.jbodyKey = null; openApp('jobs'); setTimeout(() => ACT.commitOpen(), 900)` },
   { name: 'overnight', wait: 2500, js: "openApp('overnight')" },
   { name: 'reliability', wait: 2000, js: `const at = Date.now(); S.ops = { breaker: { state: 'closed', recentFailures: 0, why: null }, maxLeadJobs: 4, retrieval: { engine: 'hybrid', embedded: 412 }, audit: { ok: true, entries: 38, recent: [
-    { actor: 'user', action: 'lead-chat.job-created', job: 41, detail: 'Tidy the release notes for the next version', t: at - 120000 },
-    { actor: 'user', action: 'command.approved', job: 40, detail: 'npm test', t: at - 900000 },
-    { actor: 'office', action: 'plan.approved', job: 39, detail: 'auto-approved under the plan limit', t: at - 3600000 },
-    { actor: 'user', action: 'edit-access.allowed', job: 38, detail: '~/fernhill/storefront/docs', t: at - 7200000 }] } }; S.opsAt = at + 600000; S.hKey = null; openApp('health'); setTimeout(() => { const c = document.querySelector('#hBody .cards'); if (c) c.style.display = 'none'; }, 700)` },
+    { actor: 'user', action: 'lead-chat.job-created', job: 74, detail: 'Tidy the release notes for the next version', t: at - 120000 },
+    { actor: 'user', action: 'command.approved', job: 68, detail: 'node test/run.js', t: at - 900000 },
+    { actor: 'office', action: 'plan.approved', job: 63, detail: 'auto-approved under the plan limit', t: at - 3600000 },
+    { actor: 'user', action: 'edit-access.allowed', job: 73, detail: '~/fernhill/storefront/docs', t: at - 7200000 }] } }; S.opsAt = at + 600000; S.hKey = null; openApp('health'); setTimeout(() => { const c = document.querySelector('#hBody .cards'); if (c) c.style.display = 'none'; }, 700)` },
   { name: 'lead-wizard', js: "setLook('graphite'); openApp('settings'); setTimeout(() => { $('#lw_purpose').value = 'Look after my home server: the Docker containers, nightly backups and the Raspberry Pi. Keep things running, explain what changed, and never expose a service to the internet.'; $('#lw_persona').value = 'Hale'; $('#lw_room').value = 'Homelab'; ACT.lwDraft({}); setTimeout(() => { const e = document.querySelector('.lwiz'); if (e) e.scrollIntoView(); }, 2500); }, 1500)", wait: 5500 },
   { name: 'jobs-light', js: `S.lw = null; S.cfg = null; setLook('champagne'); setTheme('light'); const t = ${find('/release notes/i')}; S.job = t.id; S.jtab = 'thread'; openApp('jobs')`, wait: 1500 },
 ];
